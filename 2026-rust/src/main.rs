@@ -28,8 +28,9 @@ fn day01() {
 
 fn day02() {
     let file_str = fs::read_to_string("./inputs/day02.txt").unwrap();
+    // let file_str = "vrvbvg";
     let input = file_str.as_bytes();
-    let colors = "roygbv".as_bytes();
+    let colors = "rvbgyo".as_bytes();
 
     let mut totalCount = 0;
     let mut pos: usize = 0;
@@ -48,7 +49,15 @@ fn day02() {
     }
     println!("d2p1 {}", totalCount);
 
-    // let lines = file.lines().map(|l| l.parse::<i64>().unwrap()).collect_vec();
+    let mut furthestCount = 0;
+    for &c in colors {
+        let count = input.iter().filter(|&&i| i == c).count();
+        if count > 0 {
+            furthestCount += 5;
+        furthestCount += 6*(count-1);
+        }
+    }
 
 
+    println!("d2p2 {}", furthestCount);
 }
