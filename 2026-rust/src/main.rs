@@ -6,7 +6,12 @@ use itertools::Itertools;
 
 
 fn main() {
+    day01();
+    day02();
 
+}
+
+fn day01() {
     let file = fs::read_to_string("./inputs/day01.txt").unwrap();
 
     let lines = file.lines().map(|l| l.parse::<i64>().unwrap()).collect_vec();
@@ -19,4 +24,31 @@ fn main() {
     let top = counts.iter().sorted_by_key(|(_, v)| -**v).take(3).map(|(k, _)| k);
     let result: i64 = top.product();
     println!("result={}", result);
+}
+
+fn day02() {
+    let file_str = fs::read_to_string("./inputs/day02.txt").unwrap();
+    let input = file_str.as_bytes();
+    let colors = "roygbv".as_bytes();
+
+    let mut totalCount = 0;
+    let mut pos: usize = 0;
+    for &i in input {
+        let mut count = 0;
+        let mut nextPos = pos;
+        loop { 
+            nextPos = (nextPos + 1) % colors.len();
+            count += 1;
+            if colors[nextPos] == i {
+                break;
+            }
+        }
+        totalCount += count;
+        pos = nextPos;
+    }
+    println!("d2p1 {}", totalCount);
+
+    // let lines = file.lines().map(|l| l.parse::<i64>().unwrap()).collect_vec();
+
+
 }
