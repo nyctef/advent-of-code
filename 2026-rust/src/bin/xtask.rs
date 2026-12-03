@@ -1,6 +1,6 @@
 use color_eyre::{
-    eyre::{eyre, Context, Report},
     Result,
+    eyre::{Context, Report, eyre},
 };
 use regex::Regex;
 use std::{

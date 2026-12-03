@@ -2,7 +2,6 @@ use derive_more::Constructor;
 use itertools::Itertools;
 use std::{
     fmt::{Debug, Display},
-    iter,
     ops::{Add, Index, Mul, Sub},
 };
 
@@ -66,7 +65,7 @@ impl CharGrid {
     }
 
     pub fn from_empty_char(empty: char, width: usize, height: usize) -> CharGrid {
-        let lines = iter::repeat(vec![empty; width]).take(height).collect_vec();
+        let lines = std::iter::repeat_n(vec![empty; width], height).collect_vec();
         CharGrid {
             width,
             height,
@@ -271,9 +270,9 @@ impl Debug for CharGrid {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_fmt(format_args!(
             "CharGrid width: {} height: {} lines:\n{}\n",
-            &self.width,
-            &self.height,
-            &self.lines().join("\n")
+            self.width,
+            self.height,
+            self.lines().join("\n")
         ))
     }
 }

@@ -1,6 +1,5 @@
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
-use regex::Regex;
 
 pub fn main() -> Result<()> {
     color_eyre::install()?;
@@ -18,19 +17,24 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
     let range = usize::min(grid.width(), grid.height()) as isize;
     let mut part1: u64 = 0;
     for (start_pos, c) in grid.enumerate_chars_rc() {
-        if c != '#' { continue; }
+        if c != '#' {
+            continue;
+        }
         let mut dist = 1;
         loop {
             let right = start_pos + RCDirection::new(0, dist);
             let bottom = start_pos + RCDirection::new(dist, 0);
             let bottom_right = start_pos + RCDirection::new(dist, dist);
 
-            let (a, b, c) = (grid.index_opt(right), grid.index_opt(bottom), grid.index_opt(bottom_right));
-            if let (Some(x), Some(y), Some(z)) = (a, b, c) {
-                if x == '#' && y == '#' && z == '#' {
+            let (a, b, c) = (
+                grid.index_opt(right),
+                grid.index_opt(bottom),
+                grid.index_opt(bottom_right),
+            );
+            if let (Some(x), Some(y), Some(z)) = (a, b, c)
+                && x == '#' && y == '#' && z == '#' {
                     part1 += 1;
                 }
-            }
 
             dist += 1;
             if dist > range {
@@ -41,7 +45,9 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
 
     let mut part2: u64 = 0;
     for (start_pos, c) in grid.enumerate_chars_rc() {
-        if c != '#' { continue; }
+        if c != '#' {
+            continue;
+        }
         for te in top_edges(start_pos, grid.width(), grid.height()) {
             let (rdiff, cdiff) = (te.rowdiff, te.coldiff);
             // println!("start_pos={start_pos} c={c} te={te}");
@@ -49,51 +55,56 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
             let bot = right + RCDirection::new(cdiff, -rdiff);
             let left = bot + RCDirection::new(-rdiff, -cdiff);
 
-            let (a, b, c) = (grid.index_opt(right), grid.index_opt(bot), grid.index_opt(left));
-            if let (Some(x), Some(y), Some(z)) = (a, b, c) {
-                if x == '#' && y == '#' && z == '#' {
+            let (a, b, c) = (
+                grid.index_opt(right),
+                grid.index_opt(bot),
+                grid.index_opt(left),
+            );
+            if let (Some(x), Some(y), Some(z)) = (a, b, c)
+                && x == '#' && y == '#' && z == '#' {
                     // println!("found square");
                     part2 += 1;
                 }
-            }
         }
     }
     Ok((part1, part2))
 }
 
-fn top_edges(start: CharGridIndexRC, width: usize, height: usize) -> impl Iterator<Item=RCDirection> + use<> {
+fn top_edges(
+    start: CharGridIndexRC,
+    width: usize,
+    height: usize,
+) -> impl Iterator<Item = RCDirection> + use<> {
+    /*
 
-/*
+    given a starting point A on a grid like:
 
-given a starting point A on a grid like:
+    <-  w ->
+    ........  ^
+    ....ABBB  |
+    .....BBB  |
+    .....BBB  h
+    .....BBB  |
+    .....BBB  v
 
-<-  w ->
-........  ^
-....ABBB  |
-.....BBB  |
-.....BBB  h
-.....BBB  |
-.....BBB  v
+    we want to generate all directions A->B which could be the top-rightmost edge of a square
 
-we want to generate all directions A->B which could be the top-rightmost edge of a square
-
-*/
+    */
 
     let mut result = vec![];
-    let range = (width-start.col);
+    let _range = width - start.col ;
 
-    for row_diff in 0..(height-start.row) {
-        for col_diff in 1..(width-start.col) {
-            let r =  row_diff;
+    for row_diff in 0..(height - start.row) {
+        for col_diff in 1..(width - start.col) {
+            let r = row_diff;
             // dbg!(width, col_diff);
             let c = col_diff;
 
             result.push(RCDirection::new(r as isize, c as isize));
-        } 
+        }
     }
 
-    return result.into_iter();
-
+    result.into_iter()
 }
 
 #[test]
@@ -129,4 +140,3 @@ fn test_example2() -> Result<()> {
     assert_eq!(part2, 6);
     Ok(())
 }
-

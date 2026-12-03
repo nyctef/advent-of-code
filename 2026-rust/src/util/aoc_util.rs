@@ -1,10 +1,10 @@
-use color_eyre::eyre::{eyre, Context, Report, Result};
+use color_eyre::eyre::{Context, Report, Result, eyre};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-use reqwest::{blocking::Client, cookie::Jar, Url};
+use reqwest::{Url, blocking::Client, cookie::Jar};
 
 pub fn get_input(year: u16, day: u8) -> Result<String> {
     let cookie = fs::read_to_string("./.cookie").wrap_err(
