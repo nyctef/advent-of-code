@@ -14,9 +14,31 @@ pub fn main() -> Result<()> {
 }
 
 fn solve_for(input: &str) -> Result<(u64, u64)> {
-    let input = input.trim();
-
+    let grid = CharGrid::from_string(input);
+    let range = usize::min(grid.width(), grid.height()) as isize;
     let mut part1: u64 = 0;
+    for (start_pos, c) in grid.enumerate_chars_rc() {
+        if c != '#' { continue; }
+        let mut dist = 1;
+        loop {
+            let right = start_pos + RCDirection::new(0, dist);
+            let bottom = start_pos + RCDirection::new(dist, 0);
+            let bottom_right = start_pos + RCDirection::new(dist, dist);
+
+            let (a, b, c) = (grid.index_opt(right), grid.index_opt(bottom), grid.index_opt(bottom_right));
+            if let (Some(x), Some(y), Some(z)) = (a, b, c) {
+                if x == '#' && y == '#' && z == '#' {
+                    part1 += 1;
+                }
+            }
+
+            dist += 1;
+            if dist > range {
+                break;
+            }
+        }
+    }
+
     let mut part2: u64 = 0;
     Ok((part1, part2))
 }
@@ -32,19 +54,8 @@ fn test_example1() -> Result<()> {
 "###;
     let (part1, part2) = solve_for(input)?;
 
-    assert_eq!(part1, 161);
-    assert_eq!(part2, 161);
+    assert_eq!(part1, 1);
+    assert_eq!(part2, 0);
     Ok(())
 }
 
-#[test]
-fn test_example2() -> Result<()> {
-    let input = r###"
-xmul(2,4)&mul[3,7]!^don't()_mul(5,5)+mul(32,64](mul(11,8)undo()?mul(8,5))
-"###;
-    let (part1, part2) = solve_for(input)?;
-
-    assert_eq!(part1, 161);
-    assert_eq!(part2, 48);
-    Ok(())
-}
