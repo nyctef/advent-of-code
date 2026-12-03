@@ -44,7 +44,7 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
         if c != '#' { continue; }
         for te in top_edges(start_pos, grid.width(), grid.height()) {
             let (rdiff, cdiff) = (te.rowdiff, te.coldiff);
-            println!("start_pos={start_pos} c={c} te={te}");
+            // println!("start_pos={start_pos} c={c} te={te}");
             let right = start_pos + RCDirection::new(rdiff, cdiff);
             let bot = right + RCDirection::new(cdiff, -rdiff);
             let left = bot + RCDirection::new(-rdiff, -cdiff);
@@ -52,7 +52,7 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
             let (a, b, c) = (grid.index_opt(right), grid.index_opt(bot), grid.index_opt(left));
             if let (Some(x), Some(y), Some(z)) = (a, b, c) {
                 if x == '#' && y == '#' && z == '#' {
-                    println!("found square");
+                    // println!("found square");
                     part2 += 1;
                 }
             }
@@ -71,9 +71,9 @@ given a starting point A on a grid like:
 ........  ^
 ....ABBB  |
 .....BBB  |
-......BB  h
-.......B  |
-........  v
+.....BBB  h
+.....BBB  |
+.....BBB  v
 
 we want to generate all directions A->B which could be the top-rightmost edge of a square
 
@@ -82,13 +82,12 @@ we want to generate all directions A->B which could be the top-rightmost edge of
     let mut result = vec![];
     let range = (width-start.col);
 
-    for row_diff in 0..range {
-        for col_diff in 0..(range-row_diff) {
+    for row_diff in 0..(height-start.row) {
+        for col_diff in 1..(width-start.col) {
             let r =  row_diff;
             // dbg!(width, col_diff);
-            let c = range - col_diff;
+            let c = col_diff;
 
-            if (r == 0 && c == 0) { continue; }
             result.push(RCDirection::new(r as isize, c as isize));
         } 
     }
