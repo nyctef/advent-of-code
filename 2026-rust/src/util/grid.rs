@@ -1,3 +1,5 @@
+#![allow(clippy::redundant_field_names)] // https://github.com/rust-lang/rust-clippy/issues/17525
+
 use derive_more::Constructor;
 use itertools::Itertools;
 use std::{
@@ -165,6 +167,7 @@ impl CharGrid {
         index.row < self.height && index.col < self.width
     }
 
+    #[allow(clippy::needless_range_loop)]
     pub fn enumerate_range_rc(
         &self,
         range: CharGridRange<CharGridIndexRC>,
