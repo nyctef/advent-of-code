@@ -32,9 +32,12 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
                 grid.index_opt(bottom_right),
             );
             if let (Some(x), Some(y), Some(z)) = (a, b, c)
-                && x == '#' && y == '#' && z == '#' {
-                    part1 += 1;
-                }
+                && x == '#'
+                && y == '#'
+                && z == '#'
+            {
+                part1 += 1;
+            }
 
             dist += 1;
             if dist > range {
@@ -61,10 +64,13 @@ fn solve_for(input: &str) -> Result<(u64, u64)> {
                 grid.index_opt(left),
             );
             if let (Some(x), Some(y), Some(z)) = (a, b, c)
-                && x == '#' && y == '#' && z == '#' {
-                    // println!("found square");
-                    part2 += 1;
-                }
+                && x == '#'
+                && y == '#'
+                && z == '#'
+            {
+                // println!("found square");
+                part2 += 1;
+            }
         }
     }
     Ok((part1, part2))
@@ -92,7 +98,7 @@ fn top_edges(
     */
 
     let mut result = vec![];
-    let _range = width - start.col ;
+    let _range = width - start.col;
 
     for row_diff in 0..(height - start.row) {
         for col_diff in 1..(width - start.col) {
