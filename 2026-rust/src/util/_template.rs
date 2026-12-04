@@ -1,4 +1,4 @@
-use aoc_2026_rust::util::*;
+use aoc_2026::util::*;
 use color_eyre::eyre::Result;
 use itertools::Itertools;
 
