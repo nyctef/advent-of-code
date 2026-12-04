@@ -13,12 +13,26 @@ pub fn main() -> Result<()> {
     Ok(())
 }
 
-fn solve_for(input: &str) -> (usize, u64) {
+fn solve_for(input: &str) -> (usize, usize) {
     
     let lines = input.trim().lines();
 
     let mut part1 = 0;
 
+    find_min_length(lines.map(|l| l.to_owned()).collect_vec(), &mut part1);
+
+    let mut part2_string = input.trim().to_owned();
+    part2_string.retain(|c| c != '\n');
+    println!("{}", part2_string);
+
+    let mut part2 = 0;
+
+    find_min_length(vec![part2_string], &mut part2);
+
+    (part1, part2)
+}
+
+fn find_min_length(lines: Vec<String>, part1: &mut usize) {
     'next_line: for line in lines {
         //println!("{}", line);
         let lineb = line.as_bytes();
@@ -49,15 +63,11 @@ fn solve_for(input: &str) -> (usize, u64) {
             }
 
                 // all matches, so this should be the minimum instruction length
-                part1 += l;
+                *part1 += l;
                 continue 'next_line;
         }
             panic!("no valid length found for {:?}", line);
     }
-
-    let mut part2 = 0;
-
-    (part1, part2)
 }
 
 #[test]
@@ -73,5 +83,4 @@ o??v???y
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, 16);
-    assert_eq!(part2, 0);
 }
