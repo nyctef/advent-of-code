@@ -17,7 +17,6 @@ pub fn main() -> Result<()> {
 
 fn solve_for(input: &str) -> (u64, u64) {
     let mut part1 = 0;
-    let mut part2 = 0;
 
     let instrs = parse(input);
 
@@ -38,6 +37,29 @@ fn solve_for(input: &str) -> (u64, u64) {
 
         for i in instrs.iter() {
             q.push_back((turns - 1, apply(*i, num as usize) as u64));
+        }
+    }
+
+    let mut part2 = 0;
+
+    let mut seen: HashSet<u64> = HashSet::new();
+    let start = 0;
+    let mut q = VecDeque::new();
+    q.push_back(start);
+    while let Some(num) = q.pop_front() {
+
+        if num.to_string().len() > 4 {
+            continue;
+        }
+
+        if !seen.insert(num) {
+            continue;
+        }
+
+        part2 += num;
+
+        for i in instrs.iter() {
+            q.push_back( apply(*i, num as usize) as u64);
         }
     }
 
@@ -109,7 +131,7 @@ fn test_example1() {
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, 4268);
-    assert_eq!(part2, 0);
+    assert_eq!(part2, 35332647);
 }
 
 #[test]
