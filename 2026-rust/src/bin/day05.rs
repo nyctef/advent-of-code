@@ -80,8 +80,7 @@ fn parse(input: &str) -> Vec<Instr> {
         .trim()
         .split(' ')
         .map(|i| {
-            assert!(i.starts_with('[') && i.ends_with(']'));
-            &i[1..i.len() - 1]
+            i.strip_prefix('[').unwrap().strip_suffix(']').unwrap()
         })
         .map(|i| {
             if i == "oct" {
