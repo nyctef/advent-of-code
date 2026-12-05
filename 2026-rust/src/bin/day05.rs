@@ -47,7 +47,6 @@ fn solve_for(input: &str) -> (u64, u64) {
     let mut q = VecDeque::new();
     q.push_back(start);
     while let Some(num) = q.pop_front() {
-
         if num.to_string().len() > 4 {
             continue;
         }
@@ -59,7 +58,7 @@ fn solve_for(input: &str) -> (u64, u64) {
         part2 += num;
 
         for i in instrs.iter() {
-            q.push_back( apply(*i, num as usize) as u64);
+            q.push_back(apply(*i, num as usize) as u64);
         }
     }
 
@@ -81,7 +80,7 @@ fn parse(input: &str) -> Vec<Instr> {
         .trim()
         .split(' ')
         .map(|i| {
-            assert!(i.chars().next() == Some('[') && i.chars().last() == Some(']'));
+            assert!(i.starts_with('[') && i.ends_with(']'));
             &i[1..i.len() - 1]
         })
         .map(|i| {
@@ -92,10 +91,10 @@ fn parse(input: &str) -> Vec<Instr> {
             } else if i.contains("->") {
                 let (a, b) = i.split_once("->").unwrap();
                 Instr::Replace(a.parse().unwrap(), b.parse().unwrap())
-            } else if i.starts_with("/") {
-                Instr::Div(i[1..].parse().unwrap())
-            } else if i.starts_with("*") {
-                Instr::Mul(i[1..].parse().unwrap())
+            } else if let Some(d) = i.strip_prefix('/') {
+                Instr::Div(d.parse().unwrap())
+            } else if let Some(m) = i.strip_prefix('*') {
+                Instr::Mul(m.parse().unwrap())
             } else if let Ok(a) = i.parse::<u8>() {
                 Instr::Append(a)
             } else {
