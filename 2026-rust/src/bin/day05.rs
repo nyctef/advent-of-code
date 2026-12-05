@@ -36,7 +36,7 @@ fn solve_for(input: &str) -> (u64, u64) {
         }
 
         for i in instrs.iter() {
-            q.push_back((turns - 1, apply(*i, num as usize) as u64));
+            q.push_back((turns - 1, apply(*i, num) as u64));
         }
     }
 
@@ -58,7 +58,7 @@ fn solve_for(input: &str) -> (u64, u64) {
         part2 += num;
 
         for i in instrs.iter() {
-            q.push_back(apply(*i, num as usize) as u64);
+            q.push_back(apply(*i, num));
         }
     }
 
@@ -104,11 +104,11 @@ fn parse(input: &str) -> Vec<Instr> {
         .collect_vec()
 }
 
-fn apply(i: Instr, x: usize) -> usize {
+fn apply(i: Instr, x: u64) -> u64 {
     match i {
-        Instr::Append(a) => x * 10 + usize::from(a),
-        Instr::Mul(a) => usize::from(a) * x,
-        Instr::Div(a) => x / usize::from(a),
+        Instr::Append(a) => x * 10 + u64::from(a),
+        Instr::Mul(a) => u64::from(a) * x,
+        Instr::Div(a) => x / u64::from(a),
         Instr::Replace(a, b) => format!("{}", x).replace(a, &b.to_string()).parse().unwrap(),
         Instr::Oct => format!("{x:o}").parse().unwrap(),
         Instr::Bksp => x/10,
