@@ -111,14 +111,7 @@ fn apply(i: Instr, x: usize) -> usize {
         Instr::Div(a) => x / usize::from(a),
         Instr::Replace(a, b) => format!("{}", x).replace(a, &b.to_string()).parse().unwrap(),
         Instr::Oct => format!("{x:o}").parse().unwrap(),
-        Instr::Bksp => {
-            let str = format!("{x}");
-            if str.len() <= 1 {
-                0
-            } else {
-                str[0..str.len() - 1].parse().unwrap()
-            }
-        }
+        Instr::Bksp => x/10,
     }
 }
 
