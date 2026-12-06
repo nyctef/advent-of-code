@@ -104,7 +104,7 @@ fn solve_for(input: &str) -> (u64, String) {
             //panic!();
 
             let mut dists: HashMap<u64, XY> = HashMap::new();
-            for &p in connections.keys() {
+            for p in [1, 2, 3, 2026] {
                 dists.insert(p, find_dists_to_edge(&connections, &x_edge, &y_edge, p));
             }
             dists.insert(corner, XY::new(0, 0));
