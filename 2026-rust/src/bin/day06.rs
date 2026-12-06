@@ -27,6 +27,7 @@ fn solve_for(input: &str) -> (u64, String) {
         }
     }
 
+    // corners are any light with only two connections
     let corners = connections
         .iter()
         .filter(|(_, v)| v.len() == 2)
@@ -35,6 +36,9 @@ fn solve_for(input: &str) -> (u64, String) {
         .collect_vec();
     assert_eq!(corners.len(), 4);
 
+    // the center point is the one point that's the same distance from all corners.
+    // given we know the grid is exactly square, we can figure out the distance
+    // to the center point in advance
     let sqrt = (connections.len() as f64).sqrt() as u64;
     println!("{} sqrt {}", connections.len(), sqrt);
     let target_distance = sqrt - 1;
@@ -65,12 +69,17 @@ fn solve_for(input: &str) -> (u64, String) {
         .reduce(|acc, e| acc.intersection(&e).copied().collect())
         .unwrap();
 
-    assert_eq!(intersection.len(), 1);
+    assert_eq!(
+        intersection.len(),
+        1,
+        "there should be exactly one center point"
+    );
 
     let part1 = *intersection.iter().next().unwrap();
 
     let mut part2 = "???".to_owned();
 
+    // edges are any lights with three connections
     let edges: HashSet<u64> = connections
         .iter()
         .filter(|(_, v)| v.len() == 3)
@@ -78,6 +87,8 @@ fn solve_for(input: &str) -> (u64, String) {
         .copied()
         .collect();
 
+    // calculate the direction vectors (offsets) between lights, since these
+    // will be the same regardless of translation
     let l1 = XY::new(47, 30);
     let l2 = XY::new(29, 59);
     let l3 = XY::new(56, 35);
@@ -85,10 +96,10 @@ fn solve_for(input: &str) -> (u64, String) {
     let l2l3 = l3 - l2;
     let l3l1 = l1 - l3;
 
-    // test various orientations
-    // pick a top-left corner
-    'corner: for &corner in &corners {
-        // pick which edges are the x and y axis
+    // test various orientations:
+    // first, pick a top-left corner
+    'each_corner: for &corner in &corners {
+        // then pick which edges are the x and y axis
         for low_is_x in [true, false] {
             let (e1, e2) = connections[&corner]
                 .iter()
@@ -100,39 +111,29 @@ fn solve_for(input: &str) -> (u64, String) {
             let x_edge = find_points_along_edge(&connections, &edges, &corners, corner, x1);
             let y_edge = find_points_along_edge(&connections, &edges, &corners, corner, y1);
 
-            //dbg!(&edges.iter().sorted(), &corners, x1, y1, x_edge, y_edge);
-            //panic!();
-
-            let mut dists: HashMap<u64, XY> = HashMap::new();
+            // for each coordinate, find its position on the grid based on distance to either of those
+            // edges
+            let mut grid_coordinates: HashMap<u64, XY> = HashMap::new();
             for p in [1, 2, 3, 2026] {
-                dists.insert(p, find_dists_to_edge(&connections, &x_edge, &y_edge, p));
+                grid_coordinates.insert(p, find_dists_to_edge(&connections, &x_edge, &y_edge, p));
             }
-            dists.insert(corner, XY::new(0, 0));
-            // dbg!(&x_edge, &y_edge, &dists);
 
-            let vl1 = dists[&1];
-            let vl2 = dists[&2];
-            let vl3 = dists[&3];
+            let vl1 = grid_coordinates[&1];
+            let vl2 = grid_coordinates[&2];
+            let vl3 = grid_coordinates[&3];
 
+            // check the direction vector between our "virtual" grid points
             let vl1l2 = vl2 - vl1;
             let vl2l3 = vl3 - vl2;
             let vl3l1 = vl1 - vl3;
 
-            // dbg!(
-            //     l1l2,
-            //     l2l3,
-            //     l3l1,
-            //     vl1l2,
-            //     vl2l3,
-            //     vl3l1,
-            //     vl1l2 == l1l2 && vl2l3 == l2l3 && vl3l1 == l3l1
-            // );
-
+            // ... if this is the correct orientation, then the offsets between lights
+            // will match those for the real coordinates
             if vl1l2 == l1l2 && vl2l3 == l2l3 && vl3l1 == l3l1 {
-                let after_offset = dists[&2026] + l1 - vl1;
-                // dbg!(dists[&2026], l1 - vl1, dists[&2026] + l1 - vl1);
+                // and apply the difference to find the real coordinate for 2026
+                let after_offset = grid_coordinates[&2026] + l1 - vl1;
                 part2 = format!("{},{}", after_offset.0, after_offset.1);
-                break 'corner;
+                break 'each_corner;
             }
         }
     }
@@ -146,51 +147,25 @@ fn find_dists_to_edge(
     y_edge: &HashSet<u64>,
     start: u64,
 ) -> XY {
-    let mut d1 = Dijkstra::new(|&(_d, k)| k);
+    let mut d1 = Dijkstra::new(|&(_, k)| k);
     d1.push((0, start));
     let (dx, _) = d1
         .run_single(
             |(d, p)| connections[&p].iter().map(|&n| (d + 1, n)).collect_vec(),
-            |(_d, p)| x_edge.contains(p),
+            |(_, p)| x_edge.contains(p),
         )
         .unwrap();
 
-    let mut d2 = Dijkstra::new(|&(_d, k)| k);
+    let mut d2 = Dijkstra::new(|&(_, k)| k);
     d2.push((0, start));
     let (dy, _) = d2
         .run_single(
             |(d, p)| connections[&p].iter().map(|&n| (d + 1, n)).collect_vec(),
-            |(_d, p)| y_edge.contains(p),
+            |(_, p)| y_edge.contains(p),
         )
         .unwrap();
 
     XY::new(dx as i64, dy as i64)
-
-    // let mut q = VecDeque::new();
-    // let mut seen = HashSet::new();
-    // let mut x = None;
-    // let mut y = None;
-    // q.push_back((0, start));
-    // while let Some((dist, n)) = q.pop_front() {
-    //     if !seen.insert(n) {
-    //         continue;
-    //     }
-
-    //     if x_edge.contains(&n) && x.is_none_or(|x| x > dist) {
-    //         x = Some(dist);
-    //     }
-    //     if y_edge.contains(&n) && y.is_none_or(|y| y > dist) {
-    //         y = Some(dist);
-    //     }
-
-    //     if let (Some(x_), Some(y_)) = (x, y) {
-    //         return XY::new(x_ as i64, y_ as i64);
-    //     }
-    //     for &next in connections[&n].iter() {
-    //         q.push_back((dist + 1, next));
-    //     }
-    // }
-    // panic!()
 }
 
 fn find_points_along_edge(
@@ -204,18 +179,10 @@ fn find_points_along_edge(
     let mut seen = HashSet::new();
     q.push_back(start);
     while let Some(n) = q.pop_front() {
-        // println!(
-        //     "start={start} n={n} seen len={} edges len={} corners len={} connections={:?}",
-        //     (seen.len()),
-        //     edges.len(),
-        //     corners.len(),
-        //     connections[&n]
-        // );
         if !seen.insert(n) {
             continue;
         }
         for &next in connections[&n].iter() {
-            // println!("  next={next}");
             if next == first_corner {
                 continue;
             }
