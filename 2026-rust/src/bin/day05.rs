@@ -36,7 +36,7 @@ fn solve_for(input: &str) -> (u64, u64) {
         }
 
         for i in instrs.iter() {
-            q.push_back((turns - 1, apply(*i, num) as u64));
+            q.push_back((turns - 1, apply(*i, num)));
         }
     }
 

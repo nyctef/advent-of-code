@@ -146,21 +146,21 @@ fn find_dists_to_edge(
     y_edge: &HashSet<u64>,
     start: u64,
 ) -> XY {
-    let mut d1 = Dijkstra::new(|&(d, k)| k);
+    let mut d1 = Dijkstra::new(|&(_d, k)| k);
     d1.push((0, start));
     let (dx, _) = d1
         .run_single(
             |(d, p)| connections[&p].iter().map(|&n| (d + 1, n)).collect_vec(),
-            |(d, p)| x_edge.contains(p),
+            |(_d, p)| x_edge.contains(p),
         )
         .unwrap();
 
-    let mut d2 = Dijkstra::new(|&(d, k)| k);
+    let mut d2 = Dijkstra::new(|&(_d, k)| k);
     d2.push((0, start));
     let (dy, _) = d2
         .run_single(
             |(d, p)| connections[&p].iter().map(|&n| (d + 1, n)).collect_vec(),
-            |(d, p)| y_edge.contains(p),
+            |(_d, p)| y_edge.contains(p),
         )
         .unwrap();
 
@@ -196,7 +196,7 @@ fn find_dists_to_edge(
 fn find_points_along_edge(
     connections: &HashMap<u64, HashSet<u64>>,
     edges: &HashSet<u64>,
-    corners: &Vec<u64>,
+    corners: &[u64],
     first_corner: u64,
     start: u64,
 ) -> HashSet<u64> {
@@ -247,7 +247,7 @@ fn test_example1() {
 3-1
 8-3
 "###;
-    let (part1, part2) = solve_for(input);
+    let (part1, _) = solve_for(input);
 
     assert_eq!(part1, 6);
 }

@@ -143,14 +143,14 @@ impl<T: std::fmt::Debug + Clone + Ord, K: std::fmt::Debug + Eq + PartialEq + Has
             for nc in next_candidates {
                 let bests = self.bests.get(&(self.get_key)(&nc));
 
-                if let Some(b) = bests {
-                    if b.cmp(&nc) == Ordering::Equal {
-                        // this looks like the right path
-                        // we just take this one greedily since we don't want to
-                        // handle there being multiple paths in this case
-                        next = b.clone();
-                        continue 'outer;
-                    }
+                if let Some(b) = bests
+                    && b.cmp(&nc) == Ordering::Equal
+                {
+                    // this looks like the right path
+                    // we just take this one greedily since we don't want to
+                    // handle there being multiple paths in this case
+                    next = b.clone();
+                    continue 'outer;
                 }
             }
         }
@@ -182,13 +182,13 @@ impl<T: std::fmt::Debug + Clone + Ord, K: std::fmt::Debug + Eq + PartialEq + Has
             for nc in next_candidates {
                 let bests = self.bests.get(&(self.get_key)(&nc));
 
-                if let Some(b) = bests {
-                    if b.cmp(&nc) == Ordering::Equal {
-                        // this looks like the right path
-                        let mut next_path = next.clone();
-                        next_path.push(nc);
-                        q.push_back(next_path);
-                    }
+                if let Some(b) = bests
+                    && b.cmp(&nc) == Ordering::Equal
+                {
+                    // this looks like the right path
+                    let mut next_path = next.clone();
+                    next_path.push(nc);
+                    q.push_back(next_path);
                 }
             }
         }
