@@ -19,7 +19,6 @@ fn solve_for(input: &str) -> (u64, u64) {
     let mut part1 = 0;
     let mut part2 = 0;
 
-
     let mut connections = HashMap::<u64, HashSet<u64>>::new();
     for line in input.trim().lines() {
         let (s, t) = line.split_once('-').unwrap();
@@ -31,8 +30,12 @@ fn solve_for(input: &str) -> (u64, u64) {
         }
     }
 
-    let corners = connections.iter().filter(|(_, v)| v.len() == 2).map(|(k, _)| k).collect_vec();
-    assert_eq!(corners.len(),  4);
+    let corners = connections
+        .iter()
+        .filter(|(_, v)| v.len() == 2)
+        .map(|(k, _)| k)
+        .collect_vec();
+    assert_eq!(corners.len(), 4);
 
     let sqrt = (connections.len() as f64).sqrt() as u64;
     println!("{} sqrt {}", connections.len(), sqrt);
@@ -45,7 +48,9 @@ fn solve_for(input: &str) -> (u64, u64) {
         let mut found = HashSet::new();
         q.push_back((target_distance, corner));
         while let Some((dist, n)) = q.pop_front() {
-            if !seen.insert(n) { continue; }
+            if !seen.insert(n) {
+                continue;
+            }
             if dist == 0 {
                 found.insert(*n);
                 continue;
@@ -57,12 +62,14 @@ fn solve_for(input: &str) -> (u64, u64) {
         trianguations.push(found);
     }
 
-    let intersection = trianguations.into_iter().reduce(|acc, e| acc.intersection(&e).copied().collect() ).unwrap();
+    let intersection = trianguations
+        .into_iter()
+        .reduce(|acc, e| acc.intersection(&e).copied().collect())
+        .unwrap();
 
     assert_eq!(intersection.len(), 1);
 
     part1 = *intersection.iter().next().unwrap();
-
 
     (part1, part2)
 }

@@ -79,9 +79,7 @@ fn parse(input: &str) -> Vec<Instr> {
     input
         .trim()
         .split(' ')
-        .map(|i| {
-            i.strip_prefix('[').unwrap().strip_suffix(']').unwrap()
-        })
+        .map(|i| i.strip_prefix('[').unwrap().strip_suffix(']').unwrap())
         .map(|i| {
             if i == "oct" {
                 Instr::Oct
@@ -110,7 +108,7 @@ fn apply(i: Instr, x: u64) -> u64 {
         Instr::Div(a) => x / u64::from(a),
         Instr::Replace(a, b) => format!("{}", x).replace(a, &b.to_string()).parse().unwrap(),
         Instr::Oct => format!("{x:o}").parse().unwrap(),
-        Instr::Bksp => x/10,
+        Instr::Bksp => x / 10,
     }
 }
 
