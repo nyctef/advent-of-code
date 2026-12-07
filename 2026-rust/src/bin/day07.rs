@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
@@ -21,10 +21,12 @@ fn solve_for(input: &str) -> (String, String) {
     let from_re = Regex::new(r"(\w+) is ([+\-\d]+),([+\-\d]+) from (\w+)").unwrap();
     let between_re = Regex::new(r"(\w+) is between (\w+) and (\w+)").unwrap();
 
-    let instrs: HashMap<String, Vec<Pos>> = input
+    let mut instrs: HashMap<String, Vec<Pos>> = HashMap::new();
+
+    input
         .trim()
         .lines()
-        .map(|l| {
+        .flat_map(|l| {
             if let Some((_, [id, x, y])) = at_re.captures(l).map(|c| c.extract()) {
                 vec![(
                     id.to_owned(),
@@ -52,7 +54,10 @@ fn solve_for(input: &str) -> (String, String) {
                 panic!("don't know how to parse {l}");
             }
         })
-        .collect();
+        .map(|(k, v)| {
+            instrs.entry(k).or_default().push(v);
+        })
+        .for_each(drop); // TODO
 
     // dbg!(
     //     &instrs
@@ -62,38 +67,101 @@ fn solve_for(input: &str) -> (String, String) {
     //         .collect_vec()
     // );
 
-    let (x, y) = resolve(&instrs, "SHOVEL");
+    let (x, y) = resolve(&instrs, "SHOVEL", HashSet::new()).unwrap();
     let part1 = format!("{x},{y}");
 
-    let (x, y) = resolve(&instrs, "X");
+    let (x, y) = resolve(&instrs, "X", HashSet::new()).unwrap();
     let part2 = format!("{x},{y}");
 
     (part1, part2)
 }
 
-fn resolve(instrs: &HashMap<String, Pos>, start: &str) -> (i64, i64) {
+/*
+
+fn resolve(instrs: &HashMap<String, Vec<Pos>>, target: &str) -> (i64, i64) {
+    let mut q = VecDeque::new();
+    let mut seen = HashSet::new();
+    seen.insert(target.to_owned());
+    q.push_back((target.to_owned(), seen));
+
+    while let Some((n, s)) = q.pop_front() {
+        let s2 = s.clone();
+        if !s2.insert(n) {
+            continue;
+        }
+
+        let entry = instrs.get(&n).expect(&format!("trying to get {n}")).clone();
+
+        for p in entry {
+            match p {
+                Pos::At(x, y) => return (x, y),
+                Pos::From(dx, dy, other) => {
+                    let (x, y) = resolve(instrs, &other);
+                    (x + dx, y + dy)
+                }
+                Pos::Between(id1, id2) => {
+                    let (ax, ay) = resolve(instrs, &id1);
+                    let (bx, by) = resolve(instrs, &id2);
+                    (ax + ((bx - ax) / 2), ay + ((by - ay) / 2))
+                }
+                Pos::Extend(id1, id2) => {
+                    let (ax, ay) = resolve(instrs, &id1);
+                    let (bx, by) = resolve(instrs, &id2);
+                    (ax + ((bx - ax) * 2), ay + ((by - ay) * 2))
+                }
+            }
+        }
+    }
+
+    panic!("could not resolve {target}");
+    // println!("resolve {start}");
+}
+
+*/
+
+fn resolve(
+    instrs: &HashMap<String, Vec<Pos>>,
+    start: &str,
+    seen: HashSet<String>,
+) -> Option<(i64, i64)> {
+    let mut seen2 = seen.clone();
+    if !seen2.insert(start.to_owned()) {
+        // hit a loop
+        return None;
+    }
     println!("resolve {start}");
-    let entry = instrs
+    let entries = instrs
         .get(start)
         .expect(&format!("trying to get {start}"))
         .clone();
-    match entry {
-        Pos::At(x, y) => (x, y),
-        Pos::From(dx, dy, other) => {
-            let (x, y) = resolve(instrs, &other);
-            (x + dx, y + dy)
-        }
-        Pos::Between(id1, id2) => {
-            let (ax, ay) = resolve(instrs, &id1);
-            let (bx, by) = resolve(instrs, &id2);
-            (ax + ((bx - ax) / 2), ay + ((by - ay) / 2))
-        }
-        Pos::Extend(id1, id2) => {
-            let (ax, ay) = resolve(instrs, &id1);
-            let (bx, by) = resolve(instrs, &id2);
-            (ax + ((bx - ax) * 2), ay + ((by - ay) * 2))
+    for entry in entries {
+        println!(" try {entry:?}");
+        match entry {
+            Pos::At(x, y) => return Some((x, y)),
+            Pos::From(dx, dy, other) => {
+                let x = resolve(instrs, &other, seen2.clone()).map(|(x, y)| (x + dx, y + dy));
+                if x.is_some() {
+                    return x;
+                }
+            }
+            Pos::Between(id1, id2) => {
+                if let Some((ax, ay)) = resolve(instrs, &id1, seen2.clone())
+                    && let Some((bx, by)) = resolve(instrs, &id2, seen2.clone())
+                {
+                    return Some((ax + ((bx - ax) / 2), ay + ((by - ay) / 2)));
+                }
+            }
+            Pos::Extend(id1, id2) => {
+                if let Some((ax, ay)) = resolve(instrs, &id1, seen2.clone())
+                    && let Some((bx, by)) = resolve(instrs, &id2, seen2.clone())
+                {
+                    return Some((ax + ((bx - ax) * 2), ay + ((by - ay) * 2)));
+                }
+            }
         }
     }
+    // panic!();
+    return None;
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, PartialOrd, Ord)]
@@ -119,5 +187,4 @@ D is between E and B
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, "10185,13797");
-    assert_eq!(part2, 0);
 }
