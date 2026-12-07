@@ -3,6 +3,7 @@ use color_eyre::eyre::Result;
 use image::{Rgb, RgbImage};
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use z3::{SatResult, Solver, ast::Int};
 
 pub fn main() -> Result<()> {
     color_eyre::install()?;
@@ -69,12 +70,62 @@ fn solve_for(input: &str) -> (String, String) {
     let (x, y) = resolve(&instrs, "SHOVEL", HashSet::new(), 0).unwrap();
     let part1 = format!("{x},{y}");
 
-    // draw_image(&instrs);
+    draw_image(&instrs);
 
-    let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
-    let part2 = format!("{x},{y}");
+    // let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
+    let mut part2 = "???".to_owned();
+
+    let solver = Solver::new();
+    let mut lookup: HashMap<String, Int> = HashMap::new();
+    for (id, poss) in instrs.into_iter() {
+        let id_x = lookup_var(&mut lookup, format!("{id}_x"));
+        let id_y = lookup_var(&mut lookup, format!("{id}_y"));
+        for pos in poss.iter() {
+            match pos {
+                Pos::At(x, y) => {
+                    solver.assert(id_x.eq(*x));
+                    solver.assert(id_y.eq(*y));
+                }
+                Pos::From(dx, dy, other) => {
+                    let other_x = lookup_var(&mut lookup, format!("{other}_x"));
+                    let other_y = lookup_var(&mut lookup, format!("{other}_y"));
+
+                    solver.assert(id_x.eq(other_x + *dx));
+                    solver.assert(id_y.eq(other_y + *dy));
+                }
+                Pos::Between(other1, other2) => {
+                    let other1_x = lookup_var(&mut lookup, format!("{other1}_x"));
+                    let other1_y = lookup_var(&mut lookup, format!("{other1}_y"));
+                    let other2_x = lookup_var(&mut lookup, format!("{other2}_x"));
+                    let other2_y = lookup_var(&mut lookup, format!("{other2}_y"));
+
+                    // ax + ((bx - ax) / 2)
+                    solver.assert(id_x.eq(other1_x.clone() + (other2_x - other1_x) / 2));
+                    solver.assert(id_y.eq(other1_y.clone() + (other2_y - other1_y) / 2));
+                }
+                Pos::Extend(_, _) => { /* skip */ }
+            }
+        }
+    }
+
+    if solver.check() == SatResult::Sat {
+        let model = solver.get_model().unwrap();
+        let x_x = lookup_var(&mut lookup, "X_x".to_owned());
+        let x_y = lookup_var(&mut lookup, "X_y".to_owned());
+        if let Some(xx) = model.eval(&x_x, true)
+            && let Some(xy) = model.eval(&x_y, true)
+        {
+            part2 = format!("{xx},{xy}");
+        }
+    }
 
     (part1, part2)
+}
+
+fn lookup_var(l: &mut HashMap<String, Int>, name: String) -> Int {
+    l.entry(name.clone())
+        .or_insert_with(|| Int::fresh_const(&name))
+        .clone()
 }
 
 #[allow(unused)]
@@ -155,14 +206,14 @@ fn resolve(
         // hit a loop
         return None;
     }
-    let ind = str::repeat(" ", indent);
-    println!("{ind}resolve {start}");
+    //let ind = str::repeat(" ", indent);
+    //println!("{ind}resolve {start}");
     let entries = instrs
         .get(start)
         .expect(&format!("trying to {start}"))
         .clone();
     for entry in entries {
-        println!("{ind}-try {entry:?}");
+        //println!("{ind}-try {entry:?}");
         match entry {
             Pos::At(x, y) => return Some((x, y)),
             Pos::From(dx, dy, other) => {
