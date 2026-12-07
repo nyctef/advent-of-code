@@ -16,30 +16,38 @@ pub fn main() -> Result<()> {
     Ok(())
 }
 
-fn solve_for(input: &str) -> (String, u64) {
-    let mut part1 = "???".to_string();
-    let mut part2 = 0;
-
+fn solve_for(input: &str) -> (String, String) {
     let at_re = Regex::new(r"(\w+) is at (\d+),(\d+)").unwrap();
     let from_re = Regex::new(r"(\w+) is ([+\-\d]+),([+\-\d]+) from (\w+)").unwrap();
     let between_re = Regex::new(r"(\w+) is between (\w+) and (\w+)").unwrap();
 
-    let instrs: HashMap<String, Pos> = input
+    let instrs: HashMap<String, Vec<Pos>> = input
         .trim()
         .lines()
         .map(|l| {
             if let Some((_, [id, x, y])) = at_re.captures(l).map(|c| c.extract()) {
-                (
+                vec![(
                     id.to_owned(),
                     Pos::At(x.parse().unwrap(), y.parse().unwrap()),
-                )
+                )]
             } else if let Some((_, [id, dx, dy, id2])) = from_re.captures(l).map(|c| c.extract()) {
-                (
-                    id.to_owned(),
-                    Pos::From(dx.parse().unwrap(), dy.parse().unwrap(), id2.to_owned()),
-                )
+                let dx = dx.parse().unwrap();
+                let dy = dy.parse().unwrap();
+                let id2 = id2.to_owned();
+                let id = id.to_owned();
+                vec![
+                    (id.to_owned(), Pos::From(dx, dy, id2.clone())),
+                    (id2.clone(), Pos::From(-dx, -dy, id)),
+                ]
             } else if let Some((_, [id, id1, id2])) = between_re.captures(l).map(|c| c.extract()) {
-                (id.to_owned(), Pos::Between(id1.to_owned(), id2.to_owned()))
+                // id is between id1 and id2
+                // extend id1 -> id to get id2
+                // extend id2 -> id to get id1
+                vec![
+                    (id.to_owned(), Pos::Between(id1.to_owned(), id2.to_owned())),
+                    (id2.to_owned(), Pos::Extend(id1.to_owned(), id.to_owned())),
+                    (id1.to_owned(), Pos::Extend(id2.to_owned(), id.to_owned())),
+                ]
             } else {
                 panic!("don't know how to parse {l}");
             }
@@ -55,12 +63,16 @@ fn solve_for(input: &str) -> (String, u64) {
     // );
 
     let (x, y) = resolve(&instrs, "SHOVEL");
-    part1 = format!("{x},{y}");
+    let part1 = format!("{x},{y}");
+
+    let (x, y) = resolve(&instrs, "X");
+    let part2 = format!("{x},{y}");
 
     (part1, part2)
 }
 
 fn resolve(instrs: &HashMap<String, Pos>, start: &str) -> (i64, i64) {
+    println!("resolve {start}");
     let entry = instrs
         .get(start)
         .expect(&format!("trying to get {start}"))
@@ -76,6 +88,11 @@ fn resolve(instrs: &HashMap<String, Pos>, start: &str) -> (i64, i64) {
             let (bx, by) = resolve(instrs, &id2);
             (ax + ((bx - ax) / 2), ay + ((by - ay) / 2))
         }
+        Pos::Extend(id1, id2) => {
+            let (ax, ay) = resolve(instrs, &id1);
+            let (bx, by) = resolve(instrs, &id2);
+            (ax + ((bx - ax) * 2), ay + ((by - ay) * 2))
+        }
     }
 }
 
@@ -84,6 +101,7 @@ enum Pos {
     At(i64, i64),
     From(i64, i64, String),
     Between(String, String),
+    Extend(String, String),
 }
 
 #[test]
