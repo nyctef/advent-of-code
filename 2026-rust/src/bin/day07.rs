@@ -1,9 +1,8 @@
-use std::collections::{HashMap, HashSet, VecDeque};
-
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
-use itertools::Itertools;
+use image::{Rgb, RgbImage};
 use regex::Regex;
+use std::collections::{HashMap, HashSet};
 
 pub fn main() -> Result<()> {
     color_eyre::install()?;
@@ -67,13 +66,40 @@ fn solve_for(input: &str) -> (String, String) {
     //         .collect_vec()
     // );
 
-    let (x, y) = resolve(&instrs, "SHOVEL", HashSet::new()).unwrap();
+    let (x, y) = resolve(&instrs, "SHOVEL", HashSet::new(), 0).unwrap();
     let part1 = format!("{x},{y}");
 
-    let (x, y) = resolve(&instrs, "X", HashSet::new()).unwrap();
+    // draw_image(&instrs);
+
+    let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
     let part2 = format!("{x},{y}");
 
     (part1, part2)
+}
+
+#[allow(unused)]
+fn draw_image(instrs: &HashMap<String, Vec<Pos>>) {
+    let mut points = vec![];
+    for id in instrs.keys() {
+        if let Some((x, y)) = resolve(instrs, id, HashSet::new(), 0) {
+            points.push((x as u32, y as u32));
+        }
+    }
+    let max_x = points.iter().map(|&(x, _)| x).max().unwrap();
+    let max_y = points.iter().map(|&(_, y)| y).max().unwrap();
+
+    let mut img = RgbImage::from_pixel(max_x + 1, max_y + 1, Rgb([255, 255, 255]));
+    for (x, y) in points.into_iter() {
+        //img.put_pixel(x, y, Rgb([0, 0, 0]));
+        imageproc::drawing::draw_filled_circle_mut(
+            &mut img,
+            (x as i32, y as i32),
+            20,
+            Rgb([0, 0, 0]),
+        );
+    }
+
+    img.save("scratch/points.png").unwrap();
 }
 
 /*
@@ -122,39 +148,44 @@ fn resolve(instrs: &HashMap<String, Vec<Pos>>, target: &str) -> (i64, i64) {
 fn resolve(
     instrs: &HashMap<String, Vec<Pos>>,
     start: &str,
-    seen: HashSet<String>,
+    mut seen: HashSet<String>,
+    indent: usize,
 ) -> Option<(i64, i64)> {
-    let mut seen2 = seen.clone();
-    if !seen2.insert(start.to_owned()) {
+    if !seen.insert(start.to_owned()) {
         // hit a loop
         return None;
     }
-    println!("resolve {start}");
+    let ind = str::repeat(" ", indent);
+    println!("{ind}resolve {start}");
     let entries = instrs
         .get(start)
-        .expect(&format!("trying to get {start}"))
+        .expect(&format!("trying to {start}"))
         .clone();
     for entry in entries {
-        println!(" try {entry:?}");
+        println!("{ind}-try {entry:?}");
         match entry {
             Pos::At(x, y) => return Some((x, y)),
             Pos::From(dx, dy, other) => {
-                let x = resolve(instrs, &other, seen2.clone()).map(|(x, y)| (x + dx, y + dy));
+                let x = resolve(instrs, &other, seen.clone(), indent + 1)
+                    .map(|(x, y)| (x + dx, y + dy));
                 if x.is_some() {
+                    //println!("{ind} !! got {x:?}");
                     return x;
                 }
             }
             Pos::Between(id1, id2) => {
-                if let Some((ax, ay)) = resolve(instrs, &id1, seen2.clone())
-                    && let Some((bx, by)) = resolve(instrs, &id2, seen2.clone())
+                if let Some((ax, ay)) = resolve(instrs, &id1, seen.clone(), indent + 1)
+                    && let Some((bx, by)) = resolve(instrs, &id2, seen.clone(), indent + 1)
                 {
+                    //println!("{ind} !! got {ax},{ay} {bx},{by}");
                     return Some((ax + ((bx - ax) / 2), ay + ((by - ay) / 2)));
                 }
             }
             Pos::Extend(id1, id2) => {
-                if let Some((ax, ay)) = resolve(instrs, &id1, seen2.clone())
-                    && let Some((bx, by)) = resolve(instrs, &id2, seen2.clone())
+                if let Some((ax, ay)) = resolve(instrs, &id1, seen.clone(), indent + 1)
+                    && let Some((bx, by)) = resolve(instrs, &id2, seen.clone(), indent + 1)
                 {
+                    //println!("{ind} !! got {ax},{ay} {bx},{by}");
                     return Some((ax + ((bx - ax) * 2), ay + ((by - ay) * 2)));
                 }
             }
@@ -183,8 +214,35 @@ G is +0,-0 from H
 SHOVEL is between F and C
 F is at 9960,13817
 D is between E and B
+X is at 0,0
 "###;
-    let (part1, part2) = solve_for(input);
+    let (part1, _) = solve_for(input);
 
     assert_eq!(part1, "10185,13797");
+}
+
+#[test]
+fn test2() {
+    let input = r###"
+SHOVEL is at 0,0
+A is at 1,1
+B is at 2,2
+B is between A and X
+"###;
+    let (_, part2) = solve_for(input);
+
+    assert_eq!(part2, "3,3");
+}
+
+#[test]
+fn test3() {
+    let input = r###"
+SHOVEL is at 0,0
+A is at 1,1
+B is at 2,2
+B is -1,-1 from X
+"###;
+    let (_, part2) = solve_for(input);
+
+    assert_eq!(part2, "3,3");
 }

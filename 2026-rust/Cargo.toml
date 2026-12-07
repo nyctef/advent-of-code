@@ -9,6 +9,8 @@ debug = true
 [dependencies]
 color-eyre = "0.6.5"
 derive_more = { version = "2.1.1", features = ["constructor", "add"] }
+image = "0.25.10"
+imageproc = "0.27.0"
 itertools = "0.15.0"
 regex = "1.13.2"
 reqwest = { version = "0.13.5", features = ["blocking", "cookies" ] }

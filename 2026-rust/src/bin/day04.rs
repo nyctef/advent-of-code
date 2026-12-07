@@ -70,7 +70,7 @@ o??v???y
 ??b?????
 ???
 "###;
-    let (part1, part2) = solve_for(input);
+    let (part1, _) = solve_for(input);
 
     assert_eq!(part1, 16);
 }
