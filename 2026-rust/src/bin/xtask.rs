@@ -61,9 +61,26 @@ fn new_day(day: u8) -> Result<()> {
     Ok(())
 }
 
+/// A `cargo` command for the project root, without the per-crate env vars
+/// that the outer `cargo run` set for xtask. If the child cargo inherits those,
+/// they change build-script fingerprints (e.g. ring) and force rebuilds.
+fn cargo() -> Command {
+    let mut cmd = Command::new("cargo");
+    cmd.current_dir(root_dir());
+    for (key, _) in env::vars_os() {
+        let key = key.to_string_lossy();
+        if key.starts_with("CARGO_PKG_")
+            || key.starts_with("CARGO_MANIFEST_")
+            || matches!(&*key, "CARGO_CRATE_NAME" | "CARGO_BIN_NAME" | "CARGO_PRIMARY_PACKAGE")
+        {
+            cmd.env_remove(&*key);
+        }
+    }
+    cmd
+}
+
 fn test_day(day: u8) -> Result<()> {
-    Command::new("cargo")
-        .current_dir(root_dir())
+    cargo()
         .args(["test", "--bin", &format!("day{day:0>2}")])
         .spawn()?
         .wait()?;
@@ -71,8 +88,7 @@ fn test_day(day: u8) -> Result<()> {
 }
 
 fn run_day(day: u8) -> Result<()> {
-    Command::new("cargo")
-        .current_dir(root_dir())
+    cargo()
         .args(["run", "--release", "--bin", &format!("day{day:0>2}")])
         .spawn()?
         .wait()?;
