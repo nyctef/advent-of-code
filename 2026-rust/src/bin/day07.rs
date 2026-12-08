@@ -17,9 +17,9 @@ pub fn main() -> Result<()> {
 }
 
 fn solve_for(input: &str) -> (String, String) {
-    let at_re = Regex::new(r"(\w+) is at (\d+),(\d+)").unwrap();
-    let from_re = Regex::new(r"(\w+) is ([+\-\d]+),([+\-\d]+) from (\w+)").unwrap();
-    let between_re = Regex::new(r"(\w+) is between (\w+) and (\w+)").unwrap();
+    let at_re = Regex::new(r"^(\w+) is at (\d+),(\d+)$").unwrap();
+    let from_re = Regex::new(r"^(\w+) is ([+\-\d]+),([+\-\d]+) from (\w+)$").unwrap();
+    let between_re = Regex::new(r"^(\w+) is between (\w+) and (\w+)$").unwrap();
 
     let mut instrs: HashMap<String, Vec<Pos>> = HashMap::new();
 
@@ -70,9 +70,18 @@ fn solve_for(input: &str) -> (String, String) {
     let (x, y) = resolve(&instrs, "SHOVEL", HashSet::new(), 0).unwrap();
     let part1 = format!("{x},{y}");
 
-    draw_image(&instrs);
+    // draw_image(&instrs);
 
-    // let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
+    let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
+    let part2 = format!("{x},{y}");
+
+    // let part2 = try_with_z3(instrs);
+
+    (part1, part2)
+}
+
+#[allow(unused)]
+fn try_with_z3(instrs: HashMap<String, Vec<Pos>>) -> String {
     let part2 = "???".to_owned();
 
     let solver = Solver::new();
@@ -118,8 +127,7 @@ fn solve_for(input: &str) -> (String, String) {
             // part2 = format!("{xx},{xy}");
         }
     }
-
-    (part1, part2)
+    part2
 }
 
 fn lookup_var(l: &mut HashMap<String, Int>, name: String) -> Int {
@@ -130,24 +138,59 @@ fn lookup_var(l: &mut HashMap<String, Int>, name: String) -> Int {
 
 #[allow(unused)]
 fn draw_image(instrs: &HashMap<String, Vec<Pos>>) {
-    let mut points = vec![];
+    let mut points: HashMap<String, (u32, u32)> = HashMap::new();
     for id in instrs.keys() {
         if let Some((x, y)) = resolve(instrs, id, HashSet::new(), 0) {
-            points.push((x as u32, y as u32));
+            points.insert(id.clone(), (x as u32, y as u32));
+        } else {
+            println!("unable to resolve {id}");
         }
     }
-    let max_x = points.iter().map(|&(x, _)| x).max().unwrap();
-    let max_y = points.iter().map(|&(_, y)| y).max().unwrap();
+    let max_x = points.values().map(|&(x, _)| x).max().unwrap();
+    let max_y = points.values().map(|&(_, y)| y).max().unwrap();
 
     let mut img = RgbImage::from_pixel(max_x + 1, max_y + 1, Rgb([255, 255, 255]));
-    for (x, y) in points.into_iter() {
+    for (x, y) in points.values() {
         //img.put_pixel(x, y, Rgb([0, 0, 0]));
         imageproc::drawing::draw_filled_circle_mut(
             &mut img,
-            (x as i32, y as i32),
+            (*x as i32, *y as i32),
             20,
             Rgb([0, 0, 0]),
         );
+    }
+
+    for (i, pos) in instrs.iter() {
+        for p in pos {
+            match p {
+                Pos::At(_, _) => { /* skip */ }
+                Pos::From(_, _, other) => {
+                    if let Some(p1) = points.get(i)
+                        && let Some(p2) = points.get(other)
+                    {
+                        imageproc::drawing::draw_line_segment_mut(
+                            &mut img,
+                            (p1.0 as f32, p1.1 as f32),
+                            (p2.0 as f32, p2.1 as f32),
+                            Rgb([0, 0, 0]),
+                        );
+                    }
+                }
+                Pos::Between(i1, i2) => {
+                    if let Some(p1) = points.get(i1)
+                        && let Some(p2) = points.get(i2)
+                    {
+                        imageproc::drawing::draw_line_segment_mut(
+                            &mut img,
+                            (p1.0 as f32, p1.1 as f32),
+                            (p2.0 as f32, p2.1 as f32),
+                            Rgb([0, 0, 0]),
+                        );
+                    }
+                }
+                Pos::Extend(_, _) => { /* skip */ }
+            }
+        }
     }
 
     img.save("scratch/points.png").unwrap();
