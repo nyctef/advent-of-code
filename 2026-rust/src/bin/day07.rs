@@ -54,10 +54,9 @@ fn solve_for(input: &str) -> (String, String) {
                 panic!("don't know how to parse {l}");
             }
         })
-        .map(|(k, v)| {
+        .for_each(|(k, v)| {
             instrs.entry(k).or_default().push(v);
-        })
-        .for_each(drop); // TODO
+        });
 
     // dbg!(
     //     &instrs
