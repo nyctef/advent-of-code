@@ -71,7 +71,7 @@ Password length: 8
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, "dceacbed");
-    // assert_eq!(part2, 0);
+    assert_eq!(part2, "edebcaac");
 }
 
 #[test]
