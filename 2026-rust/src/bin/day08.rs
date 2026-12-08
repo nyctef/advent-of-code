@@ -48,7 +48,7 @@ fn resolve(seed: &str, nth_letter: usize) -> char {
     // letters to the end of the string. The resulting string length
     // matches the "triangle numbers". So if we can work out which
     // triangle number the requested letter maps to, we can figure
-    // out where this number got copied from. We then recurse as
+    // out where this letter got copied from. We then recurse as
     // necessary, and we can stop (above) if we hit a known letter
     // from the original seed.
 
