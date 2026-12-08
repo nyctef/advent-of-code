@@ -13,7 +13,7 @@ pub fn main() -> Result<()> {
     Ok(())
 }
 
-fn solve_for(input: &str) -> (String, u64) {
+fn solve_for(input: &str) -> (String, String) {
     let (l1, l2, l3) = input.trim().lines().collect_tuple().unwrap();
     let (_, seed) = l1.split_once(": ").unwrap();
     let start: usize = l2.split_once(": ").unwrap().1.parse().unwrap();
@@ -21,12 +21,18 @@ fn solve_for(input: &str) -> (String, u64) {
 
     let mut chars = vec![];
     for i in start..start + size {
-        println!("checking char {i}");
+        // println!("checking char {i}");
         chars.push(resolve(seed, i));
     }
     let part1 = chars.iter().collect::<String>();
 
-    let mut part2 = 0;
+    let mut chars = vec![];
+    let start = 100000000000000 + start;
+    for i in start..start + size {
+        // println!("checking char {i}");
+        chars.push(resolve(seed, i));
+    }
+    let part2 = chars.iter().collect::<String>();
     (part1, part2)
 }
 
@@ -50,8 +56,8 @@ fn resolve(seed: &str, nth_letter: usize) -> char {
     let in_tri = offset as i64 - tri as i64;
     let next = (phase as i64 - in_tri) as usize;
 
-    println!();
-    dbg!(i, offset, phase, tri, in_tri, next);
+    // println!();
+    // dbg!(i, offset, phase, tri, in_tri, next);
     return resolve(seed, next);
 }
 
