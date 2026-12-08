@@ -27,12 +27,12 @@ fn solve_for(input: &str) -> (String, String) {
         .trim()
         .lines()
         .flat_map(|l| {
-            if let Some((_, [id, x, y])) = at_re.captures(l).map(|c| c.extract()) {
+            if let Some([id, x, y]) = captures(&at_re, l) {
                 vec![(
                     id.to_owned(),
                     Pos::At(x.parse().unwrap(), y.parse().unwrap()),
                 )]
-            } else if let Some((_, [id, dx, dy, id2])) = from_re.captures(l).map(|c| c.extract()) {
+            } else if let Some([id, dx, dy, id2]) = captures(&from_re, l) {
                 let dx = dx.parse().unwrap();
                 let dy = dy.parse().unwrap();
                 let id2 = id2.to_owned();
@@ -41,7 +41,7 @@ fn solve_for(input: &str) -> (String, String) {
                     (id.to_owned(), Pos::From(dx, dy, id2.clone())),
                     (id2.clone(), Pos::From(-dx, -dy, id)),
                 ]
-            } else if let Some((_, [id, id1, id2])) = between_re.captures(l).map(|c| c.extract()) {
+            } else if let Some([id, id1, id2]) = captures(&between_re, l) {
                 // id is between id1 and id2
                 // extend id1 -> id to get id2
                 // extend id2 -> id to get id1
@@ -78,6 +78,13 @@ fn solve_for(input: &str) -> (String, String) {
     // let part2 = try_with_z3(instrs);
 
     (part1, part2)
+}
+
+fn captures<'a, const N: usize>(re: &Regex, line: &'a str) -> Option<[&'a str; N]> {
+    re.captures(line).map(|c| {
+        let (_whole, groups) = c.extract();
+        groups
+    })
 }
 
 #[allow(unused)]
