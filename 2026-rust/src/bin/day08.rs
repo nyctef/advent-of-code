@@ -44,17 +44,26 @@ fn resolve(seed: &str, nth_letter: usize) -> char {
         return seed.chars().nth(i).unwrap();
     }
 
-    // if i == seed.len() {
-    //     // TODO: this edge case probably shouldn't be needed?
-    //     return seed.chars().next().unwrap();
-    // }
+    // in each step of the algorithm we add 1, then 2, then 3 etc
+    // letters to the end of the string. The resulting string length
+    // matches the "triangle numbers". So if we can work out which
+    // triangle number the requested letter maps to, we can figure
+    // out where this number got copied from. We then recurse as
+    // necessary, and we can stop (above) if we hit a known letter
+    // from the original seed.
 
     let offset = nth_letter - seed.len();
-    // https://math.stackexchange.com/a/2041993
-    let phase = ((((offset as f64) * 2.0) + 0.25).sqrt() - 0.5).ceil() as usize;
-    let tri = phase * (phase + 1) / 2;
+    // https://math.stackexchange.com/a/2041993 given a number near
+    // the Nth triangle number, figure out N
+    let n = ((((offset as f64) * 2.0) + 0.25).sqrt() - 0.5).ceil() as usize;
+    // then calculate the actual triangle number from N to see which
+    // character in that group of copied chars we care about
+    let tri = n * (n + 1) / 2;
+    // tbh I'm not sure about all the positive vs negative and
+    // off-by-one factors in this method, but I TDD'd it until
+    // it worked ^^;;
     let in_tri = offset as i64 - tri as i64;
-    let next = (phase as i64 - in_tri) as usize;
+    let next = (n as i64 - in_tri) as usize;
 
     // println!();
     // dbg!(i, offset, phase, tri, in_tri, next);
