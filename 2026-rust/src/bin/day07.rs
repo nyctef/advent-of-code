@@ -109,13 +109,13 @@ fn solve_for(input: &str) -> (String, String) {
     }
 
     if solver.check() == SatResult::Sat {
-        let model = solver.get_model().unwrap();
         let x_x = lookup_var(&mut lookup, "X_x".to_owned());
         let x_y = lookup_var(&mut lookup, "X_y".to_owned());
-        if let Some(xx) = model.eval(&x_x, true)
-            && let Some(xy) = model.eval(&x_y, true)
-        {
-            part2 = format!("{xx},{xy}");
+        for [xx, yy] in solver.solutions(&[x_x, x_y], true).take(1000) {
+            let xx = xx.as_u64().unwrap();
+            let yy = yy.as_u64().unwrap();
+            println!("{xx},{yy}");
+            // part2 = format!("{xx},{xy}");
         }
     }
 
