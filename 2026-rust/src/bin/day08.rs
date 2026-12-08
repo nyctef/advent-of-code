@@ -58,7 +58,7 @@ fn resolve(seed: &str, nth_letter: usize) -> char {
 
     // println!();
     // dbg!(i, offset, phase, tri, in_tri, next);
-    return resolve(seed, next);
+    resolve(seed, next)
 }
 
 #[test]

@@ -73,7 +73,7 @@ fn solve_for(input: &str) -> (String, String) {
     draw_image(&instrs);
 
     // let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
-    let mut part2 = "???".to_owned();
+    let part2 = "???".to_owned();
 
     let solver = Solver::new();
     let mut lookup: HashMap<String, Int> = HashMap::new();
@@ -196,6 +196,7 @@ fn resolve(instrs: &HashMap<String, Vec<Pos>>, target: &str) -> (i64, i64) {
 
 */
 
+#[allow(clippy::only_used_in_recursion)]
 fn resolve(
     instrs: &HashMap<String, Vec<Pos>>,
     start: &str,
@@ -210,7 +211,7 @@ fn resolve(
     //println!("{ind}resolve {start}");
     let entries = instrs
         .get(start)
-        .expect(&format!("trying to {start}"))
+        .unwrap_or_else(|| panic!("trying to {start}"))
         .clone();
     for entry in entries {
         //println!("{ind}-try {entry:?}");
@@ -243,7 +244,7 @@ fn resolve(
         }
     }
     // panic!();
-    return None;
+    None
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, PartialOrd, Ord)]
