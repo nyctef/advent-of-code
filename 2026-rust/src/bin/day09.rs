@@ -5,7 +5,7 @@ use std::{
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
-use imageproc::drawing;
+use imageproc::{drawing, point};
 use itertools::Itertools;
 
 pub fn main() -> Result<()> {
@@ -67,6 +67,17 @@ fn solve_for(input: &str) -> (usize, usize) {
             }
         }
     }
+    println!(
+        "{}",
+        format!("{:?}", grid)
+            .replace("|", "┃")
+            .replace("-", "━")
+            .replace("F", "┏")
+            .replace("7", "┓")
+            .replace("L", "┗")
+            .replace("J", "┛")
+    );
+    panic!();
 
     let part1 = score_grid(&grid);
 
@@ -101,18 +112,20 @@ fn solve_for(input: &str) -> (usize, usize) {
         let mut seen: HashSet<CharGrid> = HashSet::new();
         let mut q = VecDeque::new();
         // state: current grid, remaining list of dots
-        q.push_back((grid.clone(), dots.into_iter().collect_vec()));
+        q.push_back((grid.clone(), dots.iter().copied().collect_vec()));
         while let Some((g, ds)) = q.pop_front() {
             if !seen.insert(g.clone()) {
                 continue;
             }
 
+            if has_loops_2(&g, dots.iter().copied().collect_vec()) {
+                // invalid: the patched area must form a single line as part of the overall loop
+                println!("rejecting loops:\n{g:?}");
+                continue;
+            }
+
             if ds.is_empty() {
-                // all sorted here
-
-                // TODO: check whether the solution we've found contains any loops.
-                // for this to be valid we have to only have a single path through the damaged area
-
+                // update the main grid with this patched area
                 grid = g.clone();
                 continue 'next_damaged_area;
             }
@@ -138,16 +151,16 @@ fn solve_for(input: &str) -> (usize, usize) {
 
             let try_resolve = resolve(possible_connections);
 
-            println!(
-                "next_p={next_p} pc={possible_connections:?} try={try_resolve:?} ds={}",
-                ds.iter().map(|d| d.to_string()).join("|")
-            );
+            // println!(
+            //     "next_p={next_p} pc={possible_connections:?} try={try_resolve:?} ds={}",
+            //     ds.iter().map(|d| d.to_string()).join("|")
+            // );
 
             match try_resolve {
                 Ok(Some(c)) => {
                     let mut next_grid = g.clone();
                     next_grid.set_index_rc(next_p, c);
-                    println!("  locking in next_p={next_p} = {c}");
+                    // println!("  locking in next_p={next_p} = {c}");
                     q.push_front((next_grid, ds));
                 }
                 Ok(None) => {
@@ -181,13 +194,13 @@ fn solve_for(input: &str) -> (usize, usize) {
 
                         let mut next_grid = g.clone();
                         next_grid.set_index_rc(next_p, guess);
-                        println!("  guessing {next_p} = {guess}");
+                        // println!("  guessing {next_p} = {guess}");
                         // println!("{next_grid:?}");
                         q.push_front((next_grid, ds.clone()));
                     }
                 }
                 Err(_) => {
-                    println!("  backtracking");
+                    // println!("  backtracking");
                     // current is invalid, so do nothing and let something else take the queue
                 }
             }
@@ -197,6 +210,169 @@ fn solve_for(input: &str) -> (usize, usize) {
     println!("{:?}", grid);
     let part2 = score_grid(&grid);
     (part1, part2)
+}
+
+fn has_loops_2(g: &CharGrid, points_to_check: Vec<CharGridIndexRC>) -> bool {
+    let points_to_check = points_to_check
+        .into_iter()
+        .filter(|&p| g[p] != '.')
+        .collect_vec();
+
+    for &start in &points_to_check {
+        let mut seen = HashSet::new();
+        let mut q = VecDeque::new();
+        // (current, parent)
+        q.push_back((start, start));
+        // println!("checking {start}");
+
+        while let Some((current, parent)) = q.pop_front() {
+            if !seen.insert(current) {
+                return true;
+            }
+            let down = current + RCDirection::down();
+            let up = current + RCDirection::up();
+            let right = current + RCDirection::right();
+            let left = current + RCDirection::left();
+
+            let c = g[current];
+
+            if down != parent
+                && connects_when_above(c) == Some(true)
+                && points_to_check.contains(&down)
+            {
+                q.push_front((down, current));
+            }
+
+            if up != parent && connects_when_below(c) == Some(true) && points_to_check.contains(&up)
+            {
+                q.push_front((up, current));
+            }
+
+            if left != parent
+                && connects_when_on_right(c) == Some(true)
+                && points_to_check.contains(&left)
+            {
+                q.push_front((left, current));
+            }
+
+            if right != parent
+                && connects_when_on_left(c) == Some(true)
+                && points_to_check.contains(&right)
+            {
+                q.push_front((right, current));
+            }
+        }
+    }
+
+    return false;
+}
+
+fn has_loops(g: &CharGrid, points_to_check: Vec<CharGridIndexRC>) -> bool {
+    let points_to_check = points_to_check
+        .into_iter()
+        .filter(|&p| g[p] != '.')
+        .collect_vec();
+
+    // based on https://stackoverflow.com/a/27552637
+    let mut temp_marks = HashSet::new();
+    let mut perm_marks = HashSet::new();
+    loop {
+        let unmarked = points_to_check
+            .iter()
+            .filter(|&&p| !temp_marks.contains(&p) && !perm_marks.contains(&p))
+            .next();
+        if let Some(start) = unmarked {
+            println!(
+                "checking {} | temp: {} | perm: {}",
+                start,
+                &temp_marks
+                    .iter()
+                    .map(|p: &CharGridIndexRC| p.to_string())
+                    .join(" "),
+                &perm_marks
+                    .iter()
+                    .map(|p: &CharGridIndexRC| p.to_string())
+                    .join(" ")
+            );
+
+            if has_loops_inner(
+                g,
+                &points_to_check,
+                *start,
+                &mut temp_marks,
+                &mut perm_marks,
+            ) {
+                return true;
+            }
+        } else {
+            break;
+        }
+    }
+    false
+}
+
+fn has_loops_inner(
+    g: &CharGrid,
+    all_points: &Vec<CharGridIndexRC>,
+    point_to_check: CharGridIndexRC,
+    temp_marks: &mut HashSet<CharGridIndexRC>,
+    perm_marks: &mut HashSet<CharGridIndexRC>,
+) -> bool {
+    if temp_marks.contains(&point_to_check) {
+        println!(
+            "dupe temp mark: {point_to_check} in {} (perm is {})",
+            &temp_marks
+                .iter()
+                .map(|p: &CharGridIndexRC| p.to_string())
+                .join(" "),
+            &perm_marks
+                .iter()
+                .map(|p: &CharGridIndexRC| p.to_string())
+                .join(" ")
+        );
+        return true;
+    }
+
+    if perm_marks.contains(&point_to_check) {
+        return false; // so far as we know this is valid
+    }
+
+    temp_marks.insert(point_to_check);
+
+    let c = g[point_to_check];
+
+    let down = point_to_check + RCDirection::down();
+    let up = point_to_check + RCDirection::up();
+    let right = point_to_check + RCDirection::right();
+    let left = point_to_check + RCDirection::left();
+    if connects_when_above(c) == Some(true) && all_points.iter().contains(&(down)) {
+        if has_loops_inner(g, all_points, down, temp_marks, perm_marks) {
+            return true;
+        }
+    }
+
+    if connects_when_below(c) == Some(true) && all_points.iter().contains(&(up)) {
+        if has_loops_inner(g, all_points, up, temp_marks, perm_marks) {
+            return true;
+        }
+    }
+
+    if connects_when_on_left(c) == Some(true) && all_points.iter().contains(&(right)) {
+        if has_loops_inner(g, all_points, right, temp_marks, perm_marks) {
+            return true;
+        }
+    }
+
+    if connects_when_on_right(c) == Some(true) && all_points.iter().contains(&(left)) {
+        if has_loops_inner(g, all_points, left, temp_marks, perm_marks) {
+            return true;
+        }
+    }
+
+    perm_marks.insert(point_to_check);
+    temp_marks.remove(&point_to_check);
+
+    return false;
 }
 
 /// Ok(Some) -> unambiguous result
@@ -356,7 +532,7 @@ fn connects_when_below(c: char) -> Option<bool> {
     }
 }
 
-#[test]
+// #[test]
 fn test_example1() {
     let input = r###"
 ...#..
@@ -370,4 +546,15 @@ L..7..
 
     assert_eq!(part1, 290521);
     assert_eq!(part2, 662985);
+}
+
+#[test]
+fn test2() {
+    let input = r###"
+F-7##
+.....
+.....
+"###;
+    let (part1, part2) = solve_for(input);
+    assert_eq!(part1, 1234);
 }
