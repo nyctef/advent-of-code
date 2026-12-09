@@ -75,38 +75,69 @@ fn solve_for(input: &str) -> (usize, usize) {
     let mut pos = CharGridIndexRC::zero();
     let mut dir = RCDirection::left();
 
-    while pos != CharGridIndexRC::new(0, 1) {
+    'next: while pos != CharGridIndexRC::new(0, 1) {
         let c = grid[pos];
-        println!();
-        println!("pos={pos} dir={dir} c={c}");
+        // println!();
+        // println!("pos={pos} dir={dir} c={c}");
 
-        pretty_print_grid(&grid);
+        // pretty_print_grid(&grid);
         match c {
             '.' => {
                 // prefer turning right to fill space and avoid the path crossing itself
                 let prev_dir = dir;
                 let prev_pos = pos;
+                // println!("to_right={to_right} right_c={right_c} right_open={right_open}");
+
                 let to_right = dir.clockwise();
-                let right_c = grid.index_opt(pos + to_right).unwrap_or('#');
-                let right_open = could_connect_from_dir(right_c, to_right);
-                println!("to_right={to_right} right_c={right_c} right_open={right_open}");
-
                 let ahead = dir;
-                let ahead_c = grid.index_opt(pos + ahead).unwrap_or('#');
-
                 let to_left = dir.counterclockwise();
-                let left_c = grid.index_opt(pos + to_left).unwrap_or('#');
-                if right_open {
-                    dir = to_right;
-                    pos = pos + to_right;
-                } else if could_connect_from_dir(ahead_c, ahead) {
-                    pos = pos + ahead;
-                } else if could_connect_from_dir(left_c, to_left) {
-                    dir = to_left;
-                    pos = pos + to_left;
+
+                let choices = [to_right, ahead, to_left];
+                let sorted = choices
+                    .into_iter()
+                    .map(|dir| (dir, pos + dir))
+                    .sorted_by(|(_, a_pos), (_, b_pos)| {
+                        Ord::cmp(&(a_pos.col, a_pos.row), &(b_pos.col, b_pos.row))
+                    })
+                    .collect_vec();
+
+                for &(next_dir, next_pos) in &sorted {
+                    if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
+                        .unwrap_or(false)
+                    {
+                        // if we're forced to go that way, then
+                        dir = next_dir;
+                        pos = next_pos;
+                        grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
+                        continue 'next;
+                    }
                 }
 
-                grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
+                for &(next_dir, next_pos) in &sorted {
+                    if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
+                        .unwrap_or(true)
+                    {
+                        // otherwise try to stay left (?) (because of sorted)
+                        dir = next_dir;
+                        pos = next_pos;
+                        grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
+                        continue 'next;
+                    }
+                }
+                // if could_connect_from_dir(grid.index_opt(pos + to_right).unwrap_or('#'), to_right) {
+                //     dir = to_right;
+                //     pos = pos + to_right;
+                // } else if could_connect_from_dir(grid.index_opt(pos + ahead).unwrap_or('#'), ahead)
+                // {
+                //     dir = ahead;
+                //     pos = pos + ahead;
+                // } else if could_connect_from_dir(
+                //     grid.index_opt(pos + to_left).unwrap_or('#'),
+                //     to_left,
+                // ) {
+                //     dir = to_left;
+                //     pos = pos + to_left;
+                // }
             }
             '|' => {
                 assert!(dir == RCDirection::down() || dir == RCDirection::up());
@@ -315,19 +346,19 @@ fn resolve_unambiguous(possible_connections: [Option<bool>; 4]) -> Option<char> 
     })
 }
 
-fn could_connect_from_dir(c: char, dir: RCDirection) -> bool {
+fn could_connect_from_dir(c: char, dir: RCDirection) -> Option<bool> {
     // treat . as connectable for this purpose
     if dir == RCDirection::up() {
-        return connects_when_above(c).unwrap_or(true);
+        return connects_when_above(c);
     }
     if dir == RCDirection::down() {
-        return connects_when_below(c).unwrap_or(true);
+        return connects_when_below(c);
     }
     if dir == RCDirection::left() {
-        return connects_when_on_left(c).unwrap_or(true);
+        return connects_when_on_left(c);
     }
     if dir == RCDirection::right() {
-        return connects_when_on_right(c).unwrap_or(true);
+        return connects_when_on_right(c);
     }
 
     panic!()
