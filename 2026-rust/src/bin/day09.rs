@@ -435,3 +435,23 @@ L..7..
     assert_eq!(part1, 290521);
     assert_eq!(part2, 662985);
 }
+
+#[test]
+fn test_example2() {
+    let input = r###"
+..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........
+"###;
+    let (part1, part2) = solve_for(input);
+
+    assert_eq!(part1, 1853455);
+    assert_eq!(part2, 2663193);
+}
