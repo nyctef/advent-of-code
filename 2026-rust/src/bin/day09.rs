@@ -19,7 +19,7 @@ pub fn main() -> Result<()> {
     Ok(())
 }
 
-fn solve_for(input: &str) -> (usize, u64) {
+fn solve_for(input: &str) -> (usize, usize) {
     let mut grid = CharGrid::from_string(input);
 
     // maybe hashset instead?
@@ -70,9 +70,132 @@ fn solve_for(input: &str) -> (usize, u64) {
 
     let part1 = score_grid(&grid);
 
-    println!("{:?}", grid);
-    let mut part2 = 0;
+    'next_damaged_area: while let Some(p) = grid
+        .clone() // TODO
+        .enumerate_chars_rc()
+        .filter_map(|(p, c)| if c == '.' { Some(p) } else { None })
+        .next()
+    {
+        // find connecting dots
+        let mut dots: HashSet<CharGridIndexRC> = HashSet::new();
+        let mut q = VecDeque::new();
+        q.push_back(p);
+        while let Some(n) = q.pop_front() {
+            if !dots.insert(n) {
+                continue;
+            }
+            for (np, nc) in grid.enumerate_4_neighbors(n) {
+                if nc == '.' {
+                    q.push_back(np);
+                }
+            }
+        }
 
+        println!("found damaged area: p={} len={}", p, dots.len());
+        println!("{:?}", grid);
+
+        // this is really inefficient, but the alternatives are probably:
+        // - mutating the grid directly, harder to get right
+        // - maintaining an overlay over the grid points we care about, more boilerplate
+        // although those might be worth looking into later
+        let mut seen: HashSet<CharGrid> = HashSet::new();
+        let mut q = VecDeque::new();
+        // state: current grid, remaining list of dots
+        q.push_back((grid.clone(), dots.into_iter().collect_vec()));
+        while let Some((g, ds)) = q.pop_front() {
+            if !seen.insert(g.clone()) {
+                continue;
+            }
+
+            if ds.is_empty() {
+                // all sorted here
+
+                // TODO: check whether the solution we've found contains any loops.
+                // for this to be valid we have to only have a single path through the damaged area
+
+                grid = g.clone();
+                continue 'next_damaged_area;
+            }
+
+            let mut ds = ds.clone();
+            let next_p = ds.pop().unwrap();
+
+            let nleft = next_p + RCDirection::left();
+            let nright = next_p + RCDirection::right();
+            let nup = next_p + RCDirection::up();
+            let ndown = next_p + RCDirection::down();
+            let cleft = g.index_opt(nleft).unwrap_or('#');
+            let cright = g.index_opt(nright).unwrap_or('#');
+            let cabove = g.index_opt(nup).unwrap_or('#');
+            let cbelow = g.index_opt(ndown).unwrap_or('#');
+
+            let possible_connections = [
+                connects_when_on_left(cleft),
+                connects_when_above(cabove),
+                connects_when_on_right(cright),
+                connects_when_below(cbelow),
+            ];
+
+            let try_resolve = resolve(possible_connections);
+
+            println!(
+                "next_p={next_p} pc={possible_connections:?} try={try_resolve:?} ds={}",
+                ds.iter().map(|d| d.to_string()).join("|")
+            );
+
+            match try_resolve {
+                Ok(Some(c)) => {
+                    let mut next_grid = g.clone();
+                    next_grid.set_index_rc(next_p, c);
+                    println!("  locking in next_p={next_p} = {c}");
+                    q.push_front((next_grid, ds));
+                }
+                Ok(None) => {
+                    for guess in ['L', 'J', 'F', '7', '|', '-'] {
+                        // TODO: is this the right validity check?
+
+                        if let Some(x) = connects_when_on_left(cleft)
+                            && let Some(y) = connects_when_on_right(guess)
+                            && x != y
+                        {
+                            continue;
+                        }
+                        if let Some(x) = connects_when_on_right(cright)
+                            && let Some(y) = connects_when_on_left(guess)
+                            && x != y
+                        {
+                            continue;
+                        }
+                        if let Some(x) = connects_when_above(cabove)
+                            && let Some(y) = connects_when_below(guess)
+                            && x != y
+                        {
+                            continue;
+                        }
+                        if let Some(x) = connects_when_below(cbelow)
+                            && let Some(y) = connects_when_above(guess)
+                            && x != y
+                        {
+                            continue;
+                        }
+
+                        let mut next_grid = g.clone();
+                        next_grid.set_index_rc(next_p, guess);
+                        println!("  guessing {next_p} = {guess}");
+                        // println!("{next_grid:?}");
+                        q.push_front((next_grid, ds.clone()));
+                    }
+                }
+                Err(_) => {
+                    println!("  backtracking");
+                    // current is invalid, so do nothing and let something else take the queue
+                }
+            }
+        }
+    }
+
+    println!("{:?}", grid);
+    let part2 = score_grid(&grid);
     (part1, part2)
 }
 
