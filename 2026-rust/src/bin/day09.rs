@@ -1,4 +1,7 @@
-use std::collections::{HashSet, VecDeque};
+use std::{
+    collections::{HashSet, VecDeque},
+    ops::ControlFlow,
+};
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
@@ -17,9 +20,6 @@ pub fn main() -> Result<()> {
 }
 
 fn solve_for(input: &str) -> (usize, u64) {
-    let mut part1 = 0;
-    let mut part2 = 0;
-
     let mut grid = CharGrid::from_string(input);
 
     // maybe hashset instead?
@@ -55,61 +55,11 @@ fn solve_for(input: &str) -> (usize, u64) {
         //     "n={n} c={c} nl={nleft} nr={nright} nu={nup} nd={ndown} cl={cleft} cr={cright} cu={cabove} cd={cbelow} pc={possible_connections:?}"
         // );
 
-        let count_somes = possible_connections
-            .iter()
-            .filter(|pc| pc.is_some())
-            .count();
-
-        if count_somes == 1 {
-            // not enough info
-            continue;
-        }
-
-        let mut resolved = None;
-
-        if count_somes == 2
-            // (and they're both true or both false)
-            && possible_connections
-                .iter()
-                .filter_map(|&pc| pc)
-                .dedup()
-                .count()
-                == 1
-        {
-            resolved = resolve(possible_connections);
-        }
-
-        if count_somes == 3 {
-            let trues = possible_connections
-                .iter()
-                .filter(|&&pc| pc == Some(true))
-                .count();
-            let falses = possible_connections
-                .iter()
-                .filter(|&&pc| pc == Some(false))
-                .count();
-
-            assert!((trues == 1) && (falses == 2) || (trues == 2) && (falses == 1));
-            resolved = resolve(possible_connections);
-        }
-
-        if count_somes == 4 {
-            let trues = possible_connections
-                .iter()
-                .filter(|&&pc| pc == Some(true))
-                .count();
-            let falses = possible_connections
-                .iter()
-                .filter(|&&pc| pc == Some(false))
-                .count();
-
-            assert!((trues == 2) && (falses == 2));
-            resolved = resolve(possible_connections);
-        }
+        let resolved = resolve(possible_connections).expect("part 1 is unambiguous");
 
         if let Some(r) = resolved {
             // grid[n] = r; // TODO: implement IndexMut?
-            println!(" => setting {n} to {r}");
+            // println!(" => setting {n} to {r}");
             grid.set_index_rc(n, r);
 
             for x in [nleft, nright, nup, ndown].into_iter() {
@@ -118,6 +68,73 @@ fn solve_for(input: &str) -> (usize, u64) {
         }
     }
 
+    let part1 = score_grid(&grid);
+
+    println!("{:?}", grid);
+    let mut part2 = 0;
+
+    (part1, part2)
+}
+
+/// Ok(Some) -> unambiguous result
+/// Ok(None) -> still ambiguous, needs a guess
+/// Err -> contradiction, needs backtracking
+fn resolve(possible_connections: [Option<bool>; 4]) -> Result<Option<char>, String> {
+    let count_somes = possible_connections
+        .iter()
+        .filter(|pc| pc.is_some())
+        .count();
+    if count_somes == 1 {
+        // not enough info
+        return Ok(None);
+    }
+    let mut resolved = None;
+    if count_somes == 2
+        // (and they're both true or both false)
+        && possible_connections
+            .iter()
+            .filter_map(|&pc| pc)
+            .dedup()
+            .count()
+            == 1
+    {
+        resolved = resolve_unambiguous(possible_connections);
+    }
+    if count_somes == 3 {
+        let trues = possible_connections
+            .iter()
+            .filter(|&&pc| pc == Some(true))
+            .count();
+        let falses = possible_connections
+            .iter()
+            .filter(|&&pc| pc == Some(false))
+            .count();
+
+        if !((trues == 1) && (falses == 2) || (trues == 2) && (falses == 1)) {
+            return Err(format!("three known but inconsistent"));
+        }
+        resolved = resolve_unambiguous(possible_connections);
+    }
+    if count_somes == 4 {
+        let trues = possible_connections
+            .iter()
+            .filter(|&&pc| pc == Some(true))
+            .count();
+        let falses = possible_connections
+            .iter()
+            .filter(|&&pc| pc == Some(false))
+            .count();
+
+        if !((trues == 2) && (falses == 2)) {
+            return Err(format!("four known but inconsistent"));
+        }
+        resolved = resolve_unambiguous(possible_connections);
+    }
+    Ok(resolved)
+}
+
+fn score_grid(grid: &CharGrid) -> usize {
+    let mut total = 0;
     for (p, c) in grid.enumerate_chars_rc() {
         let score = match c {
             '|' => 2,
@@ -134,15 +151,12 @@ fn solve_for(input: &str) -> (usize, u64) {
         //     "p={p} c={c} score={score} pos_factor={pos_factor} total={}",
         //     score * pos_factor
         // );
-        part1 += score * pos_factor;
+        total += score * pos_factor;
     }
-
-    println!("{:?}", grid);
-
-    (part1, part2)
+    total
 }
 
-fn resolve(possible_connections: [Option<bool>; 4]) -> Option<char> {
+fn resolve_unambiguous(possible_connections: [Option<bool>; 4]) -> Option<char> {
     Some(match possible_connections {
         // left, up, right, down
         [Some(true), Some(true), _, _] => 'J',
@@ -232,5 +246,5 @@ L..7..
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, 290521);
-    assert_eq!(part2, 0);
+    assert_eq!(part2, 662985);
 }
