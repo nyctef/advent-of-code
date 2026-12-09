@@ -16,7 +16,7 @@ pub fn main() -> Result<()> {
     Ok(())
 }
 
-fn solve_for(input: &str) -> (u64, u64) {
+fn solve_for(input: &str) -> (usize, u64) {
     let mut part1 = 0;
     let mut part2 = 0;
 
@@ -45,41 +45,66 @@ fn solve_for(input: &str) -> (u64, u64) {
         let cbelow = grid.index_opt(ndown).unwrap_or('#');
 
         let possible_connections = [
-            could_connect_when_on_left(cleft),
-            could_connect_when_on_right(cright),
-            could_connect_when_above(cabove),
-            could_connect_when_below(cbelow),
-        ]
-        .iter()
-        .filter(|&&c| c)
-        .count();
+            connects_when_on_left(cleft),
+            connects_when_above(cabove),
+            connects_when_on_right(cright),
+            connects_when_below(cbelow),
+        ];
 
-        println!(
-            "n={n} c={c} nl={nleft} nr={nright} nu={nup} nd={ndown} cl={cleft} cr={cright} cu={cabove} cd={cbelow} possible_conns={possible_connections}"
-        );
+        // println!(
+        //     "n={n} c={c} nl={nleft} nr={nright} nu={nup} nd={ndown} cl={cleft} cr={cright} cu={cabove} cd={cbelow} pc={possible_connections:?}"
+        // );
 
-        if possible_connections >= 3 {
-            // not enough info yet
+        let count_somes = possible_connections
+            .iter()
+            .filter(|pc| pc.is_some())
+            .count();
+
+        if count_somes == 1 {
+            // not enough info
             continue;
         }
 
         let mut resolved = None;
 
-        if could_connect_when_on_left(cleft) && could_connect_when_above(cabove) {
-            resolved = Some('J')
-        } else if could_connect_when_on_left(cleft) && could_connect_when_on_right(cright) {
-            resolved = Some('-')
-        } else if could_connect_when_on_left(cleft) && could_connect_when_below(cbelow) {
-            resolved = Some('7')
-        } else if could_connect_when_above(cabove) && could_connect_when_on_right(cright) {
-            resolved = Some('L')
-        } else if could_connect_when_above(cabove) && could_connect_when_on_right(cbelow) {
-            resolved = Some('|')
-        } else if could_connect_when_on_right(cright) && could_connect_when_below(cbelow) {
-            resolved = Some('F')
-        } else {
-            println!("{:?}", grid);
-            panic!("not sure about this connection")
+        if count_somes == 2
+            // (and they're both true or both false)
+            && possible_connections
+                .iter()
+                .filter_map(|&pc| pc)
+                .dedup()
+                .count()
+                == 1
+        {
+            resolved = resolve(possible_connections);
+        }
+
+        if count_somes == 3 {
+            let trues = possible_connections
+                .iter()
+                .filter(|&&pc| pc == Some(true))
+                .count();
+            let falses = possible_connections
+                .iter()
+                .filter(|&&pc| pc == Some(false))
+                .count();
+
+            assert!((trues == 1) && (falses == 2) || (trues == 2) && (falses == 1));
+            resolved = resolve(possible_connections);
+        }
+
+        if count_somes == 4 {
+            let trues = possible_connections
+                .iter()
+                .filter(|&&pc| pc == Some(true))
+                .count();
+            let falses = possible_connections
+                .iter()
+                .filter(|&&pc| pc == Some(false))
+                .count();
+
+            assert!((trues == 2) && (falses == 2));
+            resolved = resolve(possible_connections);
         }
 
         if let Some(r) = resolved {
@@ -93,65 +118,103 @@ fn solve_for(input: &str) -> (u64, u64) {
         }
     }
 
+    for (p, c) in grid.enumerate_chars_rc() {
+        let score = match c {
+            '|' => 2,
+            '-' => 3,
+            'F' => 5,
+            '7' => 7,
+            'L' => 11,
+            'J' => 13,
+            _ => 0,
+        };
+
+        let pos_factor = 1 + p.row + (1000 * p.col);
+        // println!(
+        //     "p={p} c={c} score={score} pos_factor={pos_factor} total={}",
+        //     score * pos_factor
+        // );
+        part1 += score * pos_factor;
+    }
+
     println!("{:?}", grid);
 
     (part1, part2)
 }
 
-fn could_connect_when_on_left(c: char) -> bool {
+fn resolve(possible_connections: [Option<bool>; 4]) -> Option<char> {
+    Some(match possible_connections {
+        // left, up, right, down
+        [Some(true), Some(true), _, _] => 'J',
+        [_, Some(true), Some(true), _] => 'L',
+        [_, _, Some(true), Some(true)] => 'F',
+        [Some(true), _, _, Some(true)] => '7',
+        [Some(true), _, Some(true), _] => '-',
+        [_, Some(true), _, Some(true)] => '|',
+        // and if all the known entries are blockages, we
+        // must have the opposite connection
+        [Some(false), Some(false), _, _] => 'F',
+        [_, Some(false), Some(false), _] => '7',
+        [_, _, Some(false), Some(false)] => 'J',
+        [Some(false), _, _, Some(false)] => 'L',
+        [Some(false), _, Some(false), _] => '|',
+        [_, Some(false), _, Some(false)] => '-',
+        _ => panic!(),
+    })
+}
+
+fn connects_when_on_left(c: char) -> Option<bool> {
     // ie, if char `c` was to the left of the char we're currently inspecting
     match c {
-        '#' => false,
-        '|' => false,
-        '-' => true,
-        'F' => true,
-        '7' => false,
-        'L' => true,
-        'J' => false,
-        // assuming we only have max two of these around the
-        // point we're checking, we expect dots to turn into connections
-        '.' => true,
+        '#' => Some(false),
+        '|' => Some(false),
+        '-' => Some(true),
+        'F' => Some(true),
+        '7' => Some(false),
+        'L' => Some(true),
+        'J' => Some(false),
+        '.' => None,
         _ => panic!(),
     }
 }
 
-fn could_connect_when_on_right(c: char) -> bool {
+fn connects_when_on_right(c: char) -> Option<bool> {
     match c {
-        '#' => false,
-        '|' => false,
-        '-' => true,
-        'F' => false,
-        '7' => true,
-        'L' => false,
-        'J' => true,
-        '.' => true,
+        '#' => Some(false),
+        '|' => Some(false),
+        '-' => Some(true),
+        'F' => Some(false),
+        '7' => Some(true),
+        'L' => Some(false),
+        'J' => Some(true),
+        '.' => None,
         _ => panic!(),
     }
 }
 
-fn could_connect_when_above(c: char) -> bool {
+fn connects_when_above(c: char) -> Option<bool> {
     match c {
-        '#' => false,
-        '|' => true,
-        '-' => false,
-        'F' => true,
-        '7' => true,
-        'L' => false,
-        'J' => false,
-        '.' => true,
+        '#' => Some(false),
+        '|' => Some(true),
+        '-' => Some(false),
+        'F' => Some(true),
+        '7' => Some(true),
+        'L' => Some(false),
+        'J' => Some(false),
+        '.' => None,
         _ => panic!(),
     }
 }
-fn could_connect_when_below(c: char) -> bool {
+fn connects_when_below(c: char) -> Option<bool> {
     match c {
-        '#' => false,
-        '|' => true,
-        '-' => false,
-        'F' => false,
-        '7' => false,
-        'L' => true,
-        'J' => true,
-        '.' => true,
+        '#' => Some(false),
+        '|' => Some(true),
+        '-' => Some(false),
+        'F' => Some(false),
+        '7' => Some(false),
+        'L' => Some(true),
+        'J' => Some(true),
+        '.' => None,
         _ => panic!(),
     }
 }
