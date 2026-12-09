@@ -67,9 +67,144 @@ fn solve_for(input: &str) -> (usize, usize) {
             }
         }
     }
+
+    let part1 = score_grid(&grid);
+
+    pretty_print_grid(&grid);
+
+    let mut pos = CharGridIndexRC::zero();
+    let mut dir = RCDirection::left();
+
+    while pos != CharGridIndexRC::new(0, 1) {
+        let c = grid[pos];
+        println!();
+        println!("pos={pos} dir={dir} c={c}");
+
+        pretty_print_grid(&grid);
+        match c {
+            '.' => {
+                // prefer turning right to fill space and avoid the path crossing itself
+                let prev_dir = dir;
+                let prev_pos = pos;
+                let to_right = dir.clockwise();
+                let right_c = grid.index_opt(pos + to_right).unwrap_or('#');
+                let right_open = could_connect_from_dir(right_c, to_right);
+                println!("to_right={to_right} right_c={right_c} right_open={right_open}");
+
+                let ahead = dir;
+                let ahead_c = grid.index_opt(pos + ahead).unwrap_or('#');
+
+                let to_left = dir.counterclockwise();
+                let left_c = grid.index_opt(pos + to_left).unwrap_or('#');
+                if right_open {
+                    dir = to_right;
+                    pos = pos + to_right;
+                } else if could_connect_from_dir(ahead_c, ahead) {
+                    pos = pos + ahead;
+                } else if could_connect_from_dir(left_c, to_left) {
+                    dir = to_left;
+                    pos = pos + to_left;
+                }
+
+                grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
+            }
+            '|' => {
+                assert!(dir == RCDirection::down() || dir == RCDirection::up());
+                pos = pos + dir;
+            }
+            '-' => {
+                assert!(dir == RCDirection::left() || dir == RCDirection::right());
+                pos = pos + dir;
+            }
+            'L' => {
+                if dir == RCDirection::down() {
+                    dir = RCDirection::right();
+                } else if dir == RCDirection::left() {
+                    dir = RCDirection::up();
+                } else {
+                    panic!();
+                }
+                pos = pos + dir;
+            }
+            'F' => {
+                if dir == RCDirection::up() {
+                    dir = RCDirection::right();
+                } else if dir == RCDirection::left() {
+                    dir = RCDirection::down();
+                } else {
+                    panic!("F at {pos} with {dir}");
+                }
+                pos = pos + dir;
+            }
+            'J' => {
+                if dir == RCDirection::down() {
+                    dir = RCDirection::left();
+                } else if dir == RCDirection::right() {
+                    dir = RCDirection::up();
+                } else {
+                    panic!();
+                }
+                pos = pos + dir;
+            }
+            '7' => {
+                if dir == RCDirection::right() {
+                    dir = RCDirection::down();
+                } else if dir == RCDirection::up() {
+                    dir = RCDirection::left();
+                } else {
+                    panic!();
+                }
+                pos = pos + dir;
+            }
+            _ => panic!(),
+        }
+    }
+
+    pretty_print_grid(&grid);
+
+    let part2 = score_grid(&grid);
+    (part1, part2)
+}
+
+fn get_char(prev_dir: RCDirection, dir: RCDirection) -> char {
+    if prev_dir == dir {
+        if prev_dir == RCDirection::left() || prev_dir == RCDirection::right() {
+            return '-';
+        }
+        if prev_dir == RCDirection::up() || prev_dir == RCDirection::down() {
+            return '|';
+        }
+        panic!()
+    }
+
+    if prev_dir == RCDirection::right() && dir == RCDirection::up()
+        || prev_dir == RCDirection::down() && dir == RCDirection::left()
+    {
+        return 'J';
+    }
+    if prev_dir == RCDirection::up() && dir == RCDirection::right()
+        || prev_dir == RCDirection::left() && dir == RCDirection::down()
+    {
+        return 'F';
+    }
+    if prev_dir == RCDirection::down() && dir == RCDirection::right()
+        || prev_dir == RCDirection::left() && dir == RCDirection::up()
+    {
+        return 'L';
+    }
+    if prev_dir == RCDirection::right() && dir == RCDirection::down()
+        || prev_dir == RCDirection::up() && dir == RCDirection::left()
+    {
+        return '7';
+    }
+
+    panic!()
+}
+
+fn pretty_print_grid(grid: &CharGrid) {
     println!(
         "{}",
-        format!("{:?}", grid)
+        format!("{:?}", *grid)
             .replace("|", "┃")
             .replace("-", "━")
             .replace("F", "┏")
@@ -77,302 +212,6 @@ fn solve_for(input: &str) -> (usize, usize) {
             .replace("L", "┗")
             .replace("J", "┛")
     );
-    panic!();
-
-    let part1 = score_grid(&grid);
-
-    'next_damaged_area: while let Some(p) = grid
-        .clone() // TODO
-        .enumerate_chars_rc()
-        .filter_map(|(p, c)| if c == '.' { Some(p) } else { None })
-        .next()
-    {
-        // find connecting dots
-        let mut dots: HashSet<CharGridIndexRC> = HashSet::new();
-        let mut q = VecDeque::new();
-        q.push_back(p);
-        while let Some(n) = q.pop_front() {
-            if !dots.insert(n) {
-                continue;
-            }
-            for (np, nc) in grid.enumerate_4_neighbors(n) {
-                if nc == '.' {
-                    q.push_back(np);
-                }
-            }
-        }
-
-        println!("found damaged area: p={} len={}", p, dots.len());
-        println!("{:?}", grid);
-
-        // this is really inefficient, but the alternatives are probably:
-        // - mutating the grid directly, harder to get right
-        // - maintaining an overlay over the grid points we care about, more boilerplate
-        // although those might be worth looking into later
-        let mut seen: HashSet<CharGrid> = HashSet::new();
-        let mut q = VecDeque::new();
-        // state: current grid, remaining list of dots
-        q.push_back((grid.clone(), dots.iter().copied().collect_vec()));
-        while let Some((g, ds)) = q.pop_front() {
-            if !seen.insert(g.clone()) {
-                continue;
-            }
-
-            if has_loops_2(&g, dots.iter().copied().collect_vec()) {
-                // invalid: the patched area must form a single line as part of the overall loop
-                println!("rejecting loops:\n{g:?}");
-                continue;
-            }
-
-            if ds.is_empty() {
-                // update the main grid with this patched area
-                grid = g.clone();
-                continue 'next_damaged_area;
-            }
-
-            let mut ds = ds.clone();
-            let next_p = ds.pop().unwrap();
-
-            let nleft = next_p + RCDirection::left();
-            let nright = next_p + RCDirection::right();
-            let nup = next_p + RCDirection::up();
-            let ndown = next_p + RCDirection::down();
-            let cleft = g.index_opt(nleft).unwrap_or('#');
-            let cright = g.index_opt(nright).unwrap_or('#');
-            let cabove = g.index_opt(nup).unwrap_or('#');
-            let cbelow = g.index_opt(ndown).unwrap_or('#');
-
-            let possible_connections = [
-                connects_when_on_left(cleft),
-                connects_when_above(cabove),
-                connects_when_on_right(cright),
-                connects_when_below(cbelow),
-            ];
-
-            let try_resolve = resolve(possible_connections);
-
-            // println!(
-            //     "next_p={next_p} pc={possible_connections:?} try={try_resolve:?} ds={}",
-            //     ds.iter().map(|d| d.to_string()).join("|")
-            // );
-
-            match try_resolve {
-                Ok(Some(c)) => {
-                    let mut next_grid = g.clone();
-                    next_grid.set_index_rc(next_p, c);
-                    // println!("  locking in next_p={next_p} = {c}");
-                    q.push_front((next_grid, ds));
-                }
-                Ok(None) => {
-                    for guess in ['L', 'J', 'F', '7', '|', '-'] {
-                        // TODO: is this the right validity check?
-
-                        if let Some(x) = connects_when_on_left(cleft)
-                            && let Some(y) = connects_when_on_right(guess)
-                            && x != y
-                        {
-                            continue;
-                        }
-                        if let Some(x) = connects_when_on_right(cright)
-                            && let Some(y) = connects_when_on_left(guess)
-                            && x != y
-                        {
-                            continue;
-                        }
-                        if let Some(x) = connects_when_above(cabove)
-                            && let Some(y) = connects_when_below(guess)
-                            && x != y
-                        {
-                            continue;
-                        }
-                        if let Some(x) = connects_when_below(cbelow)
-                            && let Some(y) = connects_when_above(guess)
-                            && x != y
-                        {
-                            continue;
-                        }
-
-                        let mut next_grid = g.clone();
-                        next_grid.set_index_rc(next_p, guess);
-                        // println!("  guessing {next_p} = {guess}");
-                        // println!("{next_grid:?}");
-                        q.push_front((next_grid, ds.clone()));
-                    }
-                }
-                Err(_) => {
-                    // println!("  backtracking");
-                    // current is invalid, so do nothing and let something else take the queue
-                }
-            }
-        }
-    }
-
-    println!("{:?}", grid);
-    let part2 = score_grid(&grid);
-    (part1, part2)
-}
-
-fn has_loops_2(g: &CharGrid, points_to_check: Vec<CharGridIndexRC>) -> bool {
-    let points_to_check = points_to_check
-        .into_iter()
-        .filter(|&p| g[p] != '.')
-        .collect_vec();
-
-    for &start in &points_to_check {
-        let mut seen = HashSet::new();
-        let mut q = VecDeque::new();
-        // (current, parent)
-        q.push_back((start, start));
-        // println!("checking {start}");
-
-        while let Some((current, parent)) = q.pop_front() {
-            if !seen.insert(current) {
-                return true;
-            }
-            let down = current + RCDirection::down();
-            let up = current + RCDirection::up();
-            let right = current + RCDirection::right();
-            let left = current + RCDirection::left();
-
-            let c = g[current];
-
-            if down != parent
-                && connects_when_above(c) == Some(true)
-                && points_to_check.contains(&down)
-            {
-                q.push_front((down, current));
-            }
-
-            if up != parent && connects_when_below(c) == Some(true) && points_to_check.contains(&up)
-            {
-                q.push_front((up, current));
-            }
-
-            if left != parent
-                && connects_when_on_right(c) == Some(true)
-                && points_to_check.contains(&left)
-            {
-                q.push_front((left, current));
-            }
-
-            if right != parent
-                && connects_when_on_left(c) == Some(true)
-                && points_to_check.contains(&right)
-            {
-                q.push_front((right, current));
-            }
-        }
-    }
-
-    return false;
-}
-
-fn has_loops(g: &CharGrid, points_to_check: Vec<CharGridIndexRC>) -> bool {
-    let points_to_check = points_to_check
-        .into_iter()
-        .filter(|&p| g[p] != '.')
-        .collect_vec();
-
-    // based on https://stackoverflow.com/a/27552637
-    let mut temp_marks = HashSet::new();
-    let mut perm_marks = HashSet::new();
-    loop {
-        let unmarked = points_to_check
-            .iter()
-            .filter(|&&p| !temp_marks.contains(&p) && !perm_marks.contains(&p))
-            .next();
-        if let Some(start) = unmarked {
-            println!(
-                "checking {} | temp: {} | perm: {}",
-                start,
-                &temp_marks
-                    .iter()
-                    .map(|p: &CharGridIndexRC| p.to_string())
-                    .join(" "),
-                &perm_marks
-                    .iter()
-                    .map(|p: &CharGridIndexRC| p.to_string())
-                    .join(" ")
-            );
-
-            if has_loops_inner(
-                g,
-                &points_to_check,
-                *start,
-                &mut temp_marks,
-                &mut perm_marks,
-            ) {
-                return true;
-            }
-        } else {
-            break;
-        }
-    }
-    false
-}
-
-fn has_loops_inner(
-    g: &CharGrid,
-    all_points: &Vec<CharGridIndexRC>,
-    point_to_check: CharGridIndexRC,
-    temp_marks: &mut HashSet<CharGridIndexRC>,
-    perm_marks: &mut HashSet<CharGridIndexRC>,
-) -> bool {
-    if temp_marks.contains(&point_to_check) {
-        println!(
-            "dupe temp mark: {point_to_check} in {} (perm is {})",
-            &temp_marks
-                .iter()
-                .map(|p: &CharGridIndexRC| p.to_string())
-                .join(" "),
-            &perm_marks
-                .iter()
-                .map(|p: &CharGridIndexRC| p.to_string())
-                .join(" ")
-        );
-        return true;
-    }
-
-    if perm_marks.contains(&point_to_check) {
-        return false; // so far as we know this is valid
-    }
-
-    temp_marks.insert(point_to_check);
-
-    let c = g[point_to_check];
-
-    let down = point_to_check + RCDirection::down();
-    let up = point_to_check + RCDirection::up();
-    let right = point_to_check + RCDirection::right();
-    let left = point_to_check + RCDirection::left();
-    if connects_when_above(c) == Some(true) && all_points.iter().contains(&(down)) {
-        if has_loops_inner(g, all_points, down, temp_marks, perm_marks) {
-            return true;
-        }
-    }
-
-    if connects_when_below(c) == Some(true) && all_points.iter().contains(&(up)) {
-        if has_loops_inner(g, all_points, up, temp_marks, perm_marks) {
-            return true;
-        }
-    }
-
-    if connects_when_on_left(c) == Some(true) && all_points.iter().contains(&(right)) {
-        if has_loops_inner(g, all_points, right, temp_marks, perm_marks) {
-            return true;
-        }
-    }
-
-    if connects_when_on_right(c) == Some(true) && all_points.iter().contains(&(left)) {
-        if has_loops_inner(g, all_points, left, temp_marks, perm_marks) {
-            return true;
-        }
-    }
-
-    perm_marks.insert(point_to_check);
-    temp_marks.remove(&point_to_check);
-
-    return false;
 }
 
 /// Ok(Some) -> unambiguous result
@@ -476,6 +315,24 @@ fn resolve_unambiguous(possible_connections: [Option<bool>; 4]) -> Option<char> 
     })
 }
 
+fn could_connect_from_dir(c: char, dir: RCDirection) -> bool {
+    // treat . as connectable for this purpose
+    if dir == RCDirection::up() {
+        return connects_when_above(c).unwrap_or(true);
+    }
+    if dir == RCDirection::down() {
+        return connects_when_below(c).unwrap_or(true);
+    }
+    if dir == RCDirection::left() {
+        return connects_when_on_left(c).unwrap_or(true);
+    }
+    if dir == RCDirection::right() {
+        return connects_when_on_right(c).unwrap_or(true);
+    }
+
+    panic!()
+}
+
 fn connects_when_on_left(c: char) -> Option<bool> {
     // ie, if char `c` was to the left of the char we're currently inspecting
     match c {
@@ -532,7 +389,7 @@ fn connects_when_below(c: char) -> Option<bool> {
     }
 }
 
-// #[test]
+#[test]
 fn test_example1() {
     let input = r###"
 ...#..
@@ -546,15 +403,4 @@ L..7..
 
     assert_eq!(part1, 290521);
     assert_eq!(part2, 662985);
-}
-
-#[test]
-fn test2() {
-    let input = r###"
-F-7##
-.....
-.....
-"###;
-    let (part1, part2) = solve_for(input);
-    assert_eq!(part1, 1234);
 }
