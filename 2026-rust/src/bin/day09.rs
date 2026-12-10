@@ -1,11 +1,7 @@
-use std::{
-    collections::{HashSet, VecDeque},
-    ops::ControlFlow,
-};
+use std::collections::VecDeque;
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
-use imageproc::{drawing, point};
 use itertools::Itertools;
 
 pub fn main() -> Result<()> {

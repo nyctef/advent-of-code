@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque, hash_map::Entry};
+use std::collections::{HashMap, VecDeque, hash_map::Entry};
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
@@ -56,11 +56,11 @@ fn solve_for(input: &str) -> (u64, u64) {
         let mut bests: HashMap<Vec<CharGridIndexRC>, u64> = HashMap::new();
         let mut q = VecDeque::new();
         let mut log_count = 0;
-        let mut log = false;
+        let mut log;
         q.push_front((robots.clone(), 0));
         while let Some((rs, cost)) = q.pop_front() {
             log_count += 1;
-            log = log_count % 1000_000 == 0;
+            log = log_count % 1_000_000 == 0;
 
             let r_goal_dists = rs.iter().map(|r| goal_dists[r]).collect_vec();
 
@@ -120,12 +120,19 @@ fn solve_for(input: &str) -> (u64, u64) {
                 rs: &Vec<CharGridIndexRC>,
                 goal_dists: &HashMap<CharGridIndexRC, u64>,
             ) -> u64 {
+                // we need a heuristic to get to the goal quickly. this lets
+                // us find an upper bound so we can start eliminating worse
+                // paths as fast as possible.
+                //
+                // first priority: get the furthest robot as close as possible
                 let max = rs.iter().map(|r| goal_dists[r]).max().unwrap();
+                // second priority: minimize total distance to the shelters
                 let sum = rs.iter().map(|r| goal_dists[r]).sum::<u64>();
+                // tie-breaker: move down and to the right
                 let rows = rs.iter().map(|r| r.row as u64).sum::<u64>();
                 let cols = rs.iter().map(|r| r.col as u64).sum::<u64>();
 
-                max * 200 + 100 * sum + rows + cols
+                max * 200 + sum * 100 + rows + cols
             }
             candidates.sort_by_key(|c| score_candidate(c, &goal_dists));
 
@@ -149,16 +156,6 @@ fn solve_for(input: &str) -> (u64, u64) {
     }
 
     (part1, part2)
-}
-
-fn equals_ignore_order<T: Eq + std::hash::Hash + Copy>(vec1: &Vec<T>, vec2: &Vec<T>) -> bool {
-    // based on https://users.rust-lang.org/t/assert-vectors-equal-in-any-order/38716/7
-    // TODO: not sure if this is entirely correct
-    if vec1.len() != vec2.len() {
-        return false;
-    }
-    let set: HashSet<T> = vec2.iter().copied().collect();
-    vec1.iter().all(|x| set.contains(x))
 }
 
 #[test]
