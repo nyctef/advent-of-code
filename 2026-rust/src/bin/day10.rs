@@ -122,8 +122,10 @@ fn solve_for(input: &str) -> (u64, u64) {
             ) -> u64 {
                 let max = rs.iter().map(|r| goal_dists[r]).max().unwrap();
                 let sum = rs.iter().map(|r| goal_dists[r]).sum::<u64>();
+                let rows = rs.iter().map(|r| r.row as u64).sum::<u64>();
+                let cols = rs.iter().map(|r| r.col as u64).sum::<u64>();
 
-                max * 200 + sum
+                max * 200 + 100 * sum + rows + cols
             }
             candidates.sort_by_key(|c| score_candidate(c, &goal_dists));
 
