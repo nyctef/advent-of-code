@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque, hash_map::Entry};
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
@@ -17,15 +17,15 @@ pub fn main() -> Result<()> {
 
 fn solve_for(input: &str) -> (u64, u64) {
     let mut part1 = 1;
-    let mut part2 = 0;
+    let mut part2 = 1;
 
     let grids = input.trim().split("\n\n").map(|i| CharGrid::from_string(i));
 
     for grid in grids {
         let mut goal_dists = HashMap::new();
-        let shelters = grid.find_chars('S');
+        let shelters = grid.find_chars('S').collect_vec();
         let mut q = VecDeque::new();
-        for shelter in shelters {
+        for &shelter in &shelters {
             q.push_back((shelter, 0));
         }
         while let Some((pos, dist)) = q.pop_front() {
@@ -44,16 +44,119 @@ fn solve_for(input: &str) -> (u64, u64) {
             }
         }
 
-        let robots = grid.find_chars('@');
-        let mut total = 0;
-        for robot in robots {
+        let robots = grid.find_chars('@').collect_vec();
+        let mut p1 = 0;
+        for &robot in &robots {
             // println!("robot={robot} dist={}", goal_dists[&robot]);
-            total += goal_dists[&robot];
+            p1 += goal_dists[&robot];
         }
-        part1 *= total;
+        part1 *= p1;
+
+        let mut best = u64::MAX;
+        let mut bests: HashMap<Vec<CharGridIndexRC>, u64> = HashMap::new();
+        let mut q = VecDeque::new();
+        let mut log_count = 0;
+        let mut log = false;
+        q.push_front((robots.clone(), 0));
+        while let Some((rs, cost)) = q.pop_front() {
+            log_count += 1;
+            log = log_count % 1000_000 == 0;
+
+            let r_goal_dists = rs.iter().map(|r| goal_dists[r]).collect_vec();
+
+            if log {
+                println!("rs={rs:?} cost={cost} dists={r_goal_dists:?}");
+            }
+
+            if r_goal_dists.iter().all(|&d| d == 0) && cost < best {
+                // reached the target with an improved time
+                best = cost;
+                continue;
+            }
+
+            let best_case_remaining = r_goal_dists.iter().max().unwrap();
+            if cost + best_case_remaining >= best {
+                // in the best possible case, we still need to move at least one
+                // robot its shortest path to the shelter, so if we can't even
+                // beat our time that way, then abandon this search.
+                continue;
+            }
+
+            let best_at_this_pos = bests.entry(rs.clone());
+            match best_at_this_pos {
+                Entry::Occupied(mut o) => {
+                    if *o.get() <= cost {
+                        // we've been in this exact state already
+                        continue;
+                    } else {
+                        // we've found a shorter path to this state
+                        o.insert(cost);
+                    }
+                }
+                Entry::Vacant(v) => {
+                    // this is our first time in this state: record its cost
+                    v.insert(cost);
+                }
+            }
+
+            let mut candidates = vec![];
+            for next_instr in RCDirection::four() {
+                let next_rs = rs
+                    .iter()
+                    .map(|&r| {
+                        let np = r + next_instr;
+                        if grid[np] == '#' { r } else { np }
+                    })
+                    .collect_vec();
+
+                if next_rs == rs {
+                    // no robot managed to move
+                    continue;
+                }
+
+                candidates.push(next_rs);
+            }
+            fn score_candidate(
+                rs: &Vec<CharGridIndexRC>,
+                goal_dists: &HashMap<CharGridIndexRC, u64>,
+            ) -> u64 {
+                let max = rs.iter().map(|r| goal_dists[r]).max().unwrap();
+                let sum = rs.iter().map(|r| goal_dists[r]).sum::<u64>();
+
+                max * 200 + sum
+            }
+            candidates.sort_by_key(|c| score_candidate(c, &goal_dists));
+
+            if log {
+                println!(
+                    "candidates= {:?}",
+                    candidates
+                        .iter()
+                        .map(|c| (c, score_candidate(c, &goal_dists)))
+                        .collect_vec()
+                );
+            }
+
+            // smallest cost candidate is first in the list, so we want to reverse so that we call push_front last on it
+            for candidate in candidates.into_iter().rev() {
+                q.push_front((candidate, cost + 1));
+            }
+        }
+
+        part2 *= best;
     }
 
     (part1, part2)
+}
+
+fn equals_ignore_order<T: Eq + std::hash::Hash + Copy>(vec1: &Vec<T>, vec2: &Vec<T>) -> bool {
+    // based on https://users.rust-lang.org/t/assert-vectors-equal-in-any-order/38716/7
+    // TODO: not sure if this is entirely correct
+    if vec1.len() != vec2.len() {
+        return false;
+    }
+    let set: HashSet<T> = vec2.iter().copied().collect();
+    vec1.iter().all(|x| set.contains(x))
 }
 
 #[test]
@@ -88,5 +191,5 @@ fn test_example1() {
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, 48384);
-    assert_eq!(part2, 0);
+    assert_eq!(part2, 21 * 16 * 34);
 }
