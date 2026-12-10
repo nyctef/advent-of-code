@@ -276,7 +276,7 @@ fn resolve(possible_connections: [Option<bool>; 4]) -> Result<Option<char>, Stri
             .count();
 
         if !((trues == 1) && (falses == 2) || (trues == 2) && (falses == 1)) {
-            return Err(format!("three known but inconsistent"));
+            return Err("three known but inconsistent".to_string());
         }
         resolved = resolve_unambiguous(possible_connections);
     }
@@ -291,7 +291,7 @@ fn resolve(possible_connections: [Option<bool>; 4]) -> Result<Option<char>, Stri
             .count();
 
         if !((trues == 2) && (falses == 2)) {
-            return Err(format!("four known but inconsistent"));
+            return Err("four known but inconsistent".to_string());
         }
         resolved = resolve_unambiguous(possible_connections);
     }

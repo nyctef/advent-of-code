@@ -19,7 +19,7 @@ fn solve_for(input: &str) -> (u64, u64) {
     let mut part1 = 1;
     let mut part2 = 1;
 
-    let grids = input.trim().split("\n\n").map(|i| CharGrid::from_string(i));
+    let grids = input.trim().split("\n\n").map(CharGrid::from_string);
 
     for grid in grids {
         let mut goal_dists = HashMap::new();
@@ -117,7 +117,7 @@ fn solve_for(input: &str) -> (u64, u64) {
                 candidates.push(next_rs);
             }
             fn score_candidate(
-                rs: &Vec<CharGridIndexRC>,
+                rs: &[CharGridIndexRC],
                 goal_dists: &HashMap<CharGridIndexRC, u64>,
             ) -> u64 {
                 // we need a heuristic to get to the goal quickly. this lets
