@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
 use derive_more::Constructor;
@@ -16,8 +18,7 @@ pub fn main() -> Result<()> {
 }
 
 fn solve_for(input: &str) -> (i64, u64) {
-    let mut part1 = 0;
-    let mut part2 = 0;
+    let mut part1;
 
     let line_re =
         Regex::new(r"acc = (acc|[-\d]+) (?:[+-]) (acc|[-\d]+)(?: if acc (<|>) ([-\d]+))?").unwrap();
@@ -59,16 +60,48 @@ fn solve_for(input: &str) -> (i64, u64) {
             }
         }
 
-        if instr.acc == '+' {
-            item = item + instr.shift;
-        } else {
-            item = instr.shift - item;
-        }
+        item = apply(item, instr);
     }
 
     part1 = item;
 
-    (part1, part2)
+    let mut part2 = HashSet::new();
+    part2.insert(2026);
+    for &instr in instrs.iter().rev() {
+        if instr.check.is_none() && instr.condition.is_none() {
+            part2 = part2.into_iter().map(|p| apply(p, instr)).collect();
+        } else {
+            let check = instr.check.unwrap();
+            let cond = instr.condition.unwrap();
+
+            part2 = part2
+                .into_iter()
+                .flat_map(|p| {
+                    let candidate = if instr.acc == '+' {
+                        p - instr.shift
+                    } else {
+                        instr.shift + p
+                    };
+                    dbg!(instr, p, candidate);
+                    if cond == '<' && candidate < check || cond == '>' && candidate > check {
+                        vec![p, candidate]
+                    } else {
+                        vec![p]
+                    }
+                })
+                .collect();
+        }
+    }
+
+    (part1, part2.len() as u64)
+}
+
+fn apply(acc: i64, instr: Instr) -> i64 {
+    if instr.acc == '+' {
+        acc + instr.shift
+    } else {
+        instr.shift - acc
+    }
 }
 
 #[derive(Debug, Eq, PartialEq, Clone, Copy, Constructor)]
@@ -98,5 +131,26 @@ acc = acc + -359
     let (part1, part2) = solve_for(input);
 
     assert_eq!(part1, 3545);
-    assert_eq!(part2, 0);
+    assert_eq!(part2, 40);
+}
+
+#[test]
+fn test2() {
+    let input = r###"
+acc = acc + -1
+"###;
+    let (_, part2) = solve_for(input);
+
+    // only one value (2027)
+    assert_eq!(part2, 1);
+}
+#[test]
+fn test3() {
+    let input = r###"
+acc = acc + -100 if acc > 2030
+"###;
+    let (_, part2) = solve_for(input);
+
+    // 2027, 2127
+    assert_eq!(part2, 2);
 }
