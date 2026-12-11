@@ -119,20 +119,20 @@ fn solve_for(input: &str) -> (u64, u64) {
             fn score_candidate(
                 rs: &[CharGridIndexRC],
                 goal_dists: &HashMap<CharGridIndexRC, u64>,
-            ) -> u64 {
+            ) -> i64 {
                 // we need a heuristic to get to the goal quickly. this lets
                 // us find an upper bound so we can start eliminating worse
                 // paths as fast as possible.
                 //
                 // first priority: get the furthest robot as close as possible
-                let max = rs.iter().map(|r| goal_dists[r]).max().unwrap();
+                let max = rs.iter().map(|r| goal_dists[r] as i64).max().unwrap();
                 // second priority: minimize total distance to the shelters
-                let sum = rs.iter().map(|r| goal_dists[r]).sum::<u64>();
+                let sum = rs.iter().map(|r| goal_dists[r] as i64).sum::<i64>();
                 // tie-breaker: move down and to the right
-                let rows = rs.iter().map(|r| r.row as u64).sum::<u64>();
-                let cols = rs.iter().map(|r| r.col as u64).sum::<u64>();
+                let rows = rs.iter().map(|r| r.row as i64).sum::<i64>();
+                let cols = rs.iter().map(|r| r.col as i64).sum::<i64>();
 
-                max * 200 + sum * 100 + rows + cols
+                max * 200 + sum * 100 - rows - cols
             }
             candidates.sort_by_key(|c| score_candidate(c, &goal_dists));
 
