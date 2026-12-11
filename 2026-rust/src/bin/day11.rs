@@ -80,7 +80,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                     let candidate = if instr.acc == '+' {
                         p - instr.shift
                     } else {
-                        -instr.shift + p
+                        -instr.shift - p
                     };
                     dbg!(instr, p, candidate);
                     if cond == '<' && candidate < check || cond == '>' && candidate > check {
@@ -168,18 +168,18 @@ acc = acc + -1 if acc > 2028
 #[test]
 fn test5() {
     let input = r###"
-acc = 1 + acc
+acc = 1 - acc
 "###;
     let (_, part2) = solve_for(input);
 
-    // only 2025
+    // only -2027
     assert_eq!(part2, 1);
 }
 
 #[test]
 fn test6() {
     let input = r###"
-acc = 1 + acc if acc < 2026
+acc = 1 - acc if acc < 9999
 "###;
     let (_, part2) = solve_for(input);
 
@@ -190,10 +190,9 @@ acc = 1 + acc if acc < 2026
 #[test]
 fn test7() {
     let input = r###"
-acc = 1 + acc if acc < 2025
+acc = 1 - acc if acc < -9999
 "###;
     let (_, part2) = solve_for(input);
 
-    // only 2026
     assert_eq!(part2, 1);
 }
