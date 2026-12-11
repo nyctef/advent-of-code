@@ -179,7 +179,7 @@ acc = 1 - acc
 #[test]
 fn test6() {
     let input = r###"
-acc = 1 - acc if acc < 9999
+acc = 1 - acc if acc < -2026
 "###;
     let (_, part2) = solve_for(input);
 
@@ -190,7 +190,7 @@ acc = 1 - acc if acc < 9999
 #[test]
 fn test7() {
     let input = r###"
-acc = 1 - acc if acc < -9999
+acc = 1 - acc if acc < -2027
 "###;
     let (_, part2) = solve_for(input);
 
