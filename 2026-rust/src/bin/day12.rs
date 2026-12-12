@@ -4,7 +4,7 @@ use std::collections::{
 };
 
 use aoc_2026::util::*;
-use color_eyre::{SectionExt, eyre::Result};
+use color_eyre::eyre::Result;
 use derive_more::Constructor;
 use itertools::Itertools;
 
@@ -48,23 +48,52 @@ fn solve_for(input: &str) -> (u64, u64) {
 
     for room_name in room_names {
         println!("room: {room_name}");
-        for r in 0..size {
-            let dists_from_left = find_dists_recursive_inner(
-                1,
-                &rooms,
-                &recursive_dists,
-                *room_name,
-                CharGridIndexRC::new(r, 0),
-                true,
-            );
 
-            // println!("{dists_from_left:?}");
+        let offset = size / 2;
+        let left = (CharGridIndexRC::new(offset, 0), true);
+        let right = (CharGridIndexRC::new(offset, size), true);
+        let top = (CharGridIndexRC::new(0, offset), false);
+        let bot = (CharGridIndexRC::new(size, offset), false);
 
-            if let Some(d) = dists_from_left.get(&(CharGridIndexRC::new(size / 2, size), true)) {
-                println!("found dist {d} from {r} to right mid");
-            }
-        }
+        let dists_from_left = find_dists_recursive_inner(
+            1,
+            &rooms,
+            &recursive_dists,
+            *room_name,
+            left.0,
+            left.1,
+            true,
+        );
+        let left_right = dists_from_left.get(&right).copied();
+        let left_top = dists_from_left.get(&top).copied();
+        let left_bot = dists_from_left.get(&bot).copied();
+
+        // dbg!(left_right, left_top, left_bot);
+
+        let dists_from_right = find_dists_recursive_inner(
+            1,
+            &rooms,
+            &recursive_dists,
+            *room_name,
+            right.0,
+            right.1,
+            false, // TODO: this probably needs to change so that we specify particular target points
+        );
+        let right_top = dists_from_right.get(&top).copied();
+        let right_bot = dists_from_right.get(&bot).copied();
+
+        let dists_from_top =
+            find_dists_recursive_inner(1, &rooms, &recursive_dists, *room_name, top.0, top.1, true);
+        let top_bot = dists_from_top.get(&bot).copied();
+
+        let paths = Paths::new(
+            left_right, top_bot, left_top, left_bot, right_top, right_bot,
+        );
+
+        recursive_dists.insert((1, *room_name), paths);
     }
+
+    // dbg!(&recursive_dists);
 
     (part1, part2)
 }
@@ -141,6 +170,24 @@ fn find_dists_mundane_inner(
     dists
 }
 
+#[derive(Debug, Constructor, Eq, PartialEq, Clone)]
+struct State1 {
+    cost: usize,
+    pos: CharGridIndexRC,
+    is_left: bool,
+}
+
+impl PartialOrd for State1 {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.cost.partial_cmp(&other.cost)
+    }
+}
+impl Ord for State1 {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.partial_cmp(other).unwrap()
+    }
+}
+
 fn find_dists_recursive_inner(
     this_level: usize,
     rooms: &HashMap<char, Room>,
@@ -148,6 +195,7 @@ fn find_dists_recursive_inner(
     room_name: char,
     start: CharGridIndexRC,
     start_left: bool,
+    aim_bot_right: bool,
 ) -> HashMap<(CharGridIndexRC, bool), usize> {
     let grid = &rooms[&room_name].recursive;
 
@@ -155,99 +203,107 @@ fn find_dists_recursive_inner(
     // compared to the grid size - since we have to account for
     // the fact that we move between the edges of rooms (fenceposts)
 
-    let mut result_dists = HashMap::new();
-    let mut q = VecDeque::new();
-    q.push_back((start, start_left, 0));
-    while let Some((pos, is_left, cost)) = q.pop_front() {
-        // we're on the top-left edge of the cell at `pos`. `left` is
-        // true if we're on the left edge, false if we're on the top
-        // edge
+    assert!(grid.height() == grid.width());
+    let size = grid.height();
 
-        if !grid.is_in_bounds(pos) {
-            if pos.row == grid.height() || pos.col == grid.width() {
-                // right or bottom edge
+    let target_condition: Box<dyn Fn(CharGridIndexRC) -> bool> = if aim_bot_right {
+        Box::new(|pos: CharGridIndexRC| pos.row == size || pos.col == size)
+    } else {
+        Box::new(|pos: CharGridIndexRC| pos.row == 0 || pos.col == 0)
+    };
 
-                // TODO: we also need to handle the case where we're
-                // measuring from bot -> right, so we start in this condition
-                // maybe inject a goal func? probably necessary if we're
-                // rewriting this for dijkstra anyway
+    let mut dij = Dijkstra::new(|s: &State1| (s.pos, s.is_left));
+    dij.push(State1::new(0, start, start_left));
 
-                result_dists.insert((pos, is_left), cost);
-            }
-            continue;
-        }
+    let top = false;
+    let left = true;
 
-        let entry = result_dists.entry((pos, is_left));
-
-        let top = false;
-        let left = true;
-
-        match entry {
-            Occupied(o) => {
-                if *o.get() < cost {
-                    // todo!("need to dijkstra") TODO
-                }
-                continue;
-            }
-            Vacant(v) => {
-                v.insert_entry(cost);
-                let mut candidates = vec![];
-                if is_left {
-                    let current_room_name = grid[pos];
+    let results = dij.run_all(
+        |s| {
+            let cost = s.cost;
+            let pos = s.pos;
+            let is_left = s.is_left;
+            let mut candidates = vec![];
+            if is_left {
+                let current_room_name = grid.index_opt(pos);
+                let left_room_name = grid.index_opt(pos + RCDirection::left());
+                if let Some(current_room_name) = current_room_name {
                     let cr = recur_dists[&(this_level - 1, current_room_name)];
-                    let left_room_name = grid.index_opt(pos + RCDirection::left());
                     candidates.extend_from_slice(&[
                         (pos, top, cr.left_top), // up-right to the top edge of this room
                         (pos + RCDirection::right(), left, cr.left_right), // across to the left edge of next room
                         (pos + RCDirection::down(), top, cr.left_bot), // right-down to the top edge of below room
                     ]);
+                }
 
-                    if let Some(left_room_name) = left_room_name {
-                        let lr = recur_dists[&(this_level - 1, left_room_name)];
-                        candidates.extend_from_slice(&[
-                            (pos + RCDirection::left(), top, lr.right_top), // up-left to top edge of last room
-                            (pos + RCDirection::left(), left, lr.left_right), // across to left edge of last room
-                            (
-                                pos + RCDirection::left() + RCDirection::down(),
-                                top,
-                                lr.right_bot,
-                            ), // across to top edge of room left and down
-                        ]);
-                    }
-                } else {
-                    let current_room_name = grid[pos];
+                if let Some(left_room_name) = left_room_name {
+                    let lr = recur_dists[&(this_level - 1, left_room_name)];
+                    candidates.extend_from_slice(&[
+                        (pos + RCDirection::left(), top, lr.right_top), // up-left to top edge of last room
+                        (pos + RCDirection::left(), left, lr.left_right), // across to left edge of last room
+                        (
+                            pos + RCDirection::left() + RCDirection::down(),
+                            top,
+                            lr.right_bot,
+                        ), // across to top edge of room left and down
+                    ]);
+                }
+            } else {
+                let current_room_name = grid.index_opt(pos);
+                let up_room_name = grid.index_opt(pos + RCDirection::up());
+                if let Some(current_room_name) = current_room_name {
                     let cr = recur_dists[&(this_level - 1, current_room_name)];
-                    let up_room_name = grid.index_opt(pos + RCDirection::up());
                     candidates.extend_from_slice(&[
                         (pos, left, cr.left_top), // down-left to left edge of this room
                         (pos + RCDirection::down(), top, cr.top_bot), // straight down through this room
                         (pos + RCDirection::right(), left, cr.right_top), // down-right through this room, hit left edge of next room
                     ]);
+                }
 
-                    if let Some(up_room_name) = up_room_name {
-                        let ur = recur_dists[&(this_level - 1, up_room_name)];
-                        candidates.extend_from_slice(&[
-                            (pos + RCDirection::up(), left, ur.left_bot), // up-left to left edge of above room
-                            (pos + RCDirection::up(), top, ur.top_bot), // straight up through above room
-                            (
-                                pos + RCDirection::up() + RCDirection::right(),
-                                left,
-                                ur.right_bot,
-                            ), // up then right to left edge of that room
-                        ]);
-                    }
-                };
+                if let Some(up_room_name) = up_room_name {
+                    let ur = recur_dists[&(this_level - 1, up_room_name)];
+                    candidates.extend_from_slice(&[
+                        (pos + RCDirection::up(), left, ur.left_bot), // up-left to left edge of above room
+                        (pos + RCDirection::up(), top, ur.top_bot), // straight up through above room
+                        (
+                            pos + RCDirection::up() + RCDirection::right(),
+                            left,
+                            ur.right_bot,
+                        ), // up then right to left edge of that room
+                    ]);
+                }
+            };
 
-                for (next_pos, next_edge, additional_cost) in candidates {
-                    if let Some(additional_cost) = additional_cost {
-                        q.push_back((next_pos, next_edge, cost + additional_cost));
-                    }
+            // dbg!(&candidates);
+
+            let mut valid_candidates = vec![];
+
+            for (next_pos, next_edge, additional_cost) in candidates {
+                if next_pos.row < 0 // TODO
+                    || next_pos.row > size
+                    || next_pos.col < 0
+                    || next_pos.col > size
+                {
+                    // nonstandard check since we expect to go 1 extra off the right or bottom
+                    continue;
+                }
+
+                if let Some(additional_cost) = additional_cost {
+                    valid_candidates.push(State1::new(cost + additional_cost, next_pos, next_edge));
                 }
             }
-        }
-    }
 
-    result_dists
+            valid_candidates
+        },
+        |s| target_condition(s.pos),
+    );
+
+    // dbg!(&results);
+
+    results
+        .into_iter()
+        .map(|r| ((r.pos, r.is_left), r.cost))
+        .collect()
 }
 
 #[test]

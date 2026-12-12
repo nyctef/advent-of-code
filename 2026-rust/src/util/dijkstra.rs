@@ -47,7 +47,7 @@ impl<T: std::fmt::Debug + Clone + Ord, K: std::fmt::Debug + Eq + PartialEq + Has
         get_next_candidates: impl FnMut(T) -> Vec<T>,
         is_target_state: impl Fn(&T) -> bool,
     ) -> Vec<T> {
-        self.run(get_next_candidates, &is_target_state, true);
+        self.run(get_next_candidates, &is_target_state, false);
 
         let result = self
             .bests
@@ -56,9 +56,9 @@ impl<T: std::fmt::Debug + Clone + Ord, K: std::fmt::Debug + Eq + PartialEq + Has
             .cloned()
             .collect_vec();
 
-        if result.len() > 1 {
-            assert!(result.iter().all(|s| s.cmp(&result[0]) == Ordering::Equal));
-        }
+        // if result.len() > 1 {
+        //     assert!(result.iter().all(|s| s.cmp(&result[0]) == Ordering::Equal));
+        // }
         result
     }
 
