@@ -1,9 +1,16 @@
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
 use image::{Rgb, RgbImage};
+use itertools::Itertools;
 use regex::Regex;
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::File,
+    io::Write,
+};
 use z3::{SatResult, Solver, ast::Int};
+
+use crate::Pos::{Between, Extend};
 
 pub fn main() -> Result<()> {
     color_eyre::install()?;
@@ -70,6 +77,7 @@ fn solve_for(input: &str) -> (String, String) {
     let part1 = format!("{x},{y}");
 
     // draw_image(&instrs);
+    draw_graph(&instrs);
 
     let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
     let part2 = format!("{x},{y}");
@@ -140,6 +148,79 @@ fn lookup_var(l: &mut HashMap<String, Int>, name: String) -> Int {
     l.entry(name.clone())
         .or_insert_with(|| Int::fresh_const(&name))
         .clone()
+}
+
+#[allow(unused)]
+fn draw_graph(instrs: &HashMap<String, Vec<Pos>>) {
+    let instrs_vec = instrs.iter().collect_vec();
+    let mut points: Vec<(String, u32, u32)> = vec![];
+    for id in instrs.keys() {
+        if let Some((x, y)) = resolve(instrs, id, HashSet::new(), 0) {
+            points.push((id.clone(), x as u32, y as u32));
+        } else {
+            println!("unable to resolve {id}");
+        }
+    }
+
+    let mut f = File::create("./scratch/7graph.dot").expect("creating graph file");
+
+    writeln!(f, "graph G {{");
+    writeln!(f, "layout=sfdp; overlap=false;");
+
+    for (id, x, y) in &points {
+        writeln!(f, "p{id} [label=\"{id}: {x},{y}\";color=\"lightgreen\"]");
+    }
+
+    for (id, poss) in instrs_vec {
+        for (i, pos) in poss.iter().enumerate() {
+            if matches!(pos, Extend(_, _)) {
+                continue;
+            }
+
+            let descr = describe_pos(pos);
+
+            let mut referenced = extract_referenced_ids(pos);
+            referenced.push(id.clone());
+
+            let color = if referenced
+                .iter()
+                .all(|r| points.iter().filter(|(p, _, _)| p == r).next().is_some())
+            {
+                "green"
+            } else {
+                "red"
+            };
+
+            writeln!(
+                f,
+                "{id}_{i} [label=\"{id} {i} | {descr}\"; color=\"{color}\"]"
+            );
+
+            for other in referenced {
+                writeln!(f, "{id}_{i} -- p{other}");
+            }
+        }
+    }
+
+    writeln!(f, "}}");
+}
+
+fn extract_referenced_ids(pos: &Pos) -> Vec<String> {
+    match pos {
+        Pos::At(_, _) => vec![],
+        Pos::From(_, _, id) => vec![id.clone()],
+        Pos::Between(id1, id2) => vec![id1.clone(), id2.clone()],
+        Pos::Extend(id1, id2) => vec![id1.clone(), id2.clone()],
+    }
+}
+
+fn describe_pos(pos: &Pos) -> String {
+    match pos {
+        Pos::At(x, y) => format!("at {x},{y}"),
+        Pos::From(x, y, id) => format!("{x},{y} from {id}"),
+        Pos::Between(id1, id2) => format!("between {id1} and {id2}"),
+        Pos::Extend(id1, id2) => format!("extend {id1} past {id2}"),
+    }
 }
 
 #[allow(unused)]
