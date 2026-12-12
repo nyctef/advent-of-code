@@ -101,11 +101,16 @@ fn solve_for(input: &str) -> (u64, u64) {
 
             recursive_dists.insert((tier, *room_name), paths);
         }
+
+        println!(
+            "T width at tier {tier}: {}",
+            recursive_dists[&(tier, 'T')].left_right.unwrap()
+        );
         // dbg!(&recursive_dists.keys().sorted().collect_vec());
     }
 
     let x = recursive_dists[&(9, 'T')];
-    let part1 = x.left_right.expect("aargh");
+    let part1 = x.left_right.expect("aargh") - 1;
 
     (part1 as u64, part2)
 }
@@ -150,7 +155,12 @@ fn find_dists_mundane(g: &CharGrid) -> Paths {
     let top_bot = dists_from_top.get(&bot).copied();
 
     Paths::new(
-        left_right, top_bot, left_top, left_bot, right_top, right_bot,
+        left_right.map(|x| x + 1),
+        top_bot.map(|x| x + 1),
+        left_top.map(|x| x + 1),
+        left_bot.map(|x| x + 1),
+        right_top.map(|x| x + 1),
+        right_bot.map(|x| x + 1),
     )
 }
 
