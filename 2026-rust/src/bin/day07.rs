@@ -77,7 +77,9 @@ fn solve_for(input: &str) -> (String, String) {
     let part1 = format!("{x},{y}");
 
     // draw_image(&instrs);
-    draw_graph(&instrs);
+    // draw_graph(&instrs);
+
+    resolve_p2(&instrs);
 
     let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
     let part2 = format!("{x},{y}");
@@ -157,8 +159,6 @@ fn draw_graph(instrs: &HashMap<String, Vec<Pos>>) {
     for id in instrs.keys() {
         if let Some((x, y)) = resolve(instrs, id, HashSet::new(), 0) {
             points.push((id.clone(), x as u32, y as u32));
-        } else {
-            println!("unable to resolve {id}");
         }
     }
 
@@ -223,14 +223,166 @@ fn describe_pos(pos: &Pos) -> String {
     }
 }
 
+fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
+    let mut resolved_points: HashMap<String, (u32, u32)> = HashMap::new();
+    for id in instrs.keys() {
+        if let Some((x, y)) = resolve(instrs, id, HashSet::new(), 0) {
+            resolved_points.insert(id.clone(), (x as u32, y as u32));
+        }
+    }
+
+    let all_points: HashSet<String> = instrs
+        .iter()
+        .flat_map(|(k, v)| {
+            let mut result = vec![k.clone()];
+            result.extend(v.iter().flat_map(|pos| extract_referenced_ids(pos)));
+            result
+        })
+        .collect();
+
+    // // map from self to parent
+    // let mut line_sets: HashMap<String, String> = all_points
+    //     .into_iter()
+    //     .map(|p|
+    //         // self, parent
+    //         (p.clone(), p))
+    //     .collect();
+
+    // for (id, poss) in instrs {
+    //     for pos in poss {
+    //         match (pos) {
+    //             Between(id1, id2) => {
+    //                 union_set_union(&mut line_sets, id, id1);
+    //                 union_set_union(&mut line_sets, id1, id2);
+    //             }
+    //             _ => (),
+    //         }
+    //     }
+    // }
+
+    // let mut lines: HashMap<String, Vec<String>> = HashMap::new();
+    // line_sets.into_iter().for_each(|(id, line_set)| {
+    //     let entry = lines.entry(line_set);
+    //     entry.or_default().push(id);
+    // });
+
+    let betweens = instrs
+        .iter()
+        .flat_map(|(k, v)| v.iter().map(|x| (k.clone(), x)))
+        .filter(|(_, p)| matches!(p, Between(_, _)))
+        .collect_vec();
+
+    let mut colinears: Vec<HashSet<String>> = vec![];
+
+    for (id1, b1) in &betweens {
+        for (id2, b2) in &betweens {
+            let mut b1s = HashSet::new();
+            b1s.insert(id1.clone());
+            b1s.extend(extract_referenced_ids(&b1));
+            let mut b2s = HashSet::new();
+            b2s.insert(id2.clone());
+            b2s.extend(extract_referenced_ids(&b2));
+
+            let intersec = b1s.intersection(&b2s).collect_vec();
+            if intersec.len() > 1 {
+                println!("found a bunch of colinear ids: {intersec:?}");
+                let mut found = false;
+                for cl in &mut colinears {
+                    if cl.iter().any(|c| intersec.contains(&c)) {
+                        cl.extend(intersec.iter().map(|&x| x.clone()));
+                        found = true;
+                    }
+                }
+                if !found {
+                    let mut cl = HashSet::new();
+                    cl.extend(intersec.iter().map(|&x| x.clone()));
+                    colinears.push(cl);
+                }
+            } else if intersec.len() == 1 {
+                println!("found a point on both {b1:?} and {b2:?}: {}", intersec[0]);
+            }
+        }
+    }
+
+    let with_resolved = colinears
+        .iter()
+        .map(|v| v.iter().map(|x| (x, resolved_points.get(x))).collect_vec())
+        .collect_vec();
+
+    println!("{with_resolved:#?}",);
+
+    for c1 in &with_resolved {
+        for c2 in &with_resolved {
+            if c1 == c2 {
+                continue;
+            }
+            let c1_ids = c1.iter().map(|(i, _)| i).collect_vec();
+            let c2_ids = c2.iter().map(|(i, _)| i).collect_vec();
+
+            let ids_overlap = c1_ids
+                .iter()
+                .filter(|c1i| c2_ids.contains(c1i))
+                .collect_vec();
+            if ids_overlap.is_empty() {
+                // TODO: does getting more than one point here mean that the result must be at the same location?
+                continue;
+            }
+
+            let c1_points = c1.iter().filter_map(|(_, p)| *p).collect_vec();
+            let c2_points = c2.iter().filter_map(|(_, p)| *p).collect_vec();
+
+            if c1_points.len() < 2 || c2_points.len() < 2 {
+                continue;
+            }
+
+            println!("want to figure out {ids_overlap:?} using {c1_points:?} and {c2_points:?}");
+
+            if c1_points.len() >= 3 {
+                // sanity check
+                assert!(
+                    check_are_collinear(*c1_points[0], *c1_points[1], *c1_points[2]),
+                    "should be collinear: {:?}",
+                    &c1_points[..3]
+                );
+            }
+        }
+    }
+
+    // println!("{colinears:#?}");
+}
+
+fn check_are_collinear(x: (u32, u32), y: (u32, u32), z: (u32, u32)) -> bool {
+    // https://math.stackexchange.com/questions/405966/
+    return (y.1 as i64 - x.1 as i64) * (z.0 as i64 - y.0 as i64)
+        == (z.1 as i64 - y.1 as i64) * (y.0 as i64 - x.0 as i64);
+}
+
+fn union_set_union<'a>(parents: &'a mut HashMap<String, String>, i: &'a String, j: &'a String) {
+    let root_i = union_set_find(parents, i);
+    let root_j = union_set_find(parents, j);
+
+    if root_i == root_j {
+        return; //already same set
+    }
+
+    parents.insert(root_i.clone(), root_j.clone());
+}
+
+fn union_set_find<'a>(parents: &'a HashMap<String, String>, start: &'a String) -> &'a String {
+    let p = &parents[start];
+    return if p != start {
+        union_set_find(parents, &p)
+    } else {
+        start
+    };
+}
+
 #[allow(unused)]
 fn draw_image(instrs: &HashMap<String, Vec<Pos>>) {
     let mut points: HashMap<String, (u32, u32)> = HashMap::new();
     for id in instrs.keys() {
         if let Some((x, y)) = resolve(instrs, id, HashSet::new(), 0) {
             points.insert(id.clone(), (x as u32, y as u32));
-        } else {
-            println!("unable to resolve {id}");
         }
     }
     let max_x = points.values().map(|&(x, _)| x).max().unwrap();
