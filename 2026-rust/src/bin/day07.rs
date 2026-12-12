@@ -287,15 +287,20 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
             if intersec.len() > 1 {
                 println!("found a bunch of colinear ids: {intersec:?}");
                 let mut found = false;
+
                 for cl in &mut colinears {
-                    if cl.iter().any(|c| intersec.contains(&c)) {
+                    if cl.iter().filter(|c| intersec.contains(&c)).count() >= 2 {
+                        println!("  which are also collinear with {cl:?}");
                         cl.extend(intersec.iter().map(|&x| x.clone()));
                         found = true;
                     }
                 }
                 if !found {
                     let mut cl = HashSet::new();
-                    cl.extend(intersec.iter().map(|&x| x.clone()));
+                    println!("  which start a new group");
+                    // we've determined that b1 and b2 are collinear, so we should be able to start a new group with the whole lot
+                    cl.extend(b1s.iter().map(|x| x.clone()));
+                    cl.extend(b2s.iter().map(|x| x.clone()));
                     colinears.push(cl);
                 }
             } else if intersec.len() == 1 {
@@ -307,9 +312,16 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
     let with_resolved = colinears
         .iter()
         .map(|v| v.iter().map(|x| (x, resolved_points.get(x))).collect_vec())
+        .sorted_by_key(|v| v.len())
         .collect_vec();
 
-    println!("{with_resolved:#?}",);
+    println!("\n\n");
+    for wr in &with_resolved {
+        println!("{wr:?}");
+    }
+    println!("\n\n");
+
+    // println!("{with_resolved:#?}",);
 
     for c1 in &with_resolved {
         for c2 in &with_resolved {
@@ -324,18 +336,34 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
                 .filter(|c1i| c2_ids.contains(c1i))
                 .collect_vec();
             if ids_overlap.is_empty() {
-                // TODO: does getting more than one point here mean that the result must be at the same location?
                 continue;
             }
+
+            // I suppose it's possible to get more than one id here,
+            // but that would presumably mean two IDs refer to the same point
+            assert!(ids_overlap.len() == 1);
+
+            let id_overlap = ids_overlap[0];
 
             let c1_points = c1.iter().filter_map(|(_, p)| *p).collect_vec();
             let c2_points = c2.iter().filter_map(|(_, p)| *p).collect_vec();
 
-            if c1_points.len() < 2 || c2_points.len() < 2 {
+            if resolved_points.contains_key(**id_overlap) {
+                // location already known
+                println!(
+                    "{id_overlap:?} location already known (would use {c1_points:?} and {c2_points:?})"
+                );
                 continue;
             }
 
-            println!("want to figure out {ids_overlap:?} using {c1_points:?} and {c2_points:?}");
+            if c1_points.len() < 2 || c2_points.len() < 2 {
+                println!(
+                    "not enough points on both lines to find an intersection: {c1_points:?} and {c2_points:?}"
+                );
+                continue;
+            }
+
+            println!("want to figure out {id_overlap:?} using {c1_points:?} and {c2_points:?}");
 
             if c1_points.len() >= 3 {
                 // sanity check
