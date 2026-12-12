@@ -1,3 +1,5 @@
+#![allow(clippy::redundant_field_names)] // https://github.com/rust-lang/rust-clippy/issues/17525
+
 use std::collections::{
     HashMap, VecDeque,
     hash_map::Entry::{Occupied, Vacant},
@@ -13,16 +15,13 @@ pub fn main() -> Result<()> {
 
     let input = get_input(2026, 12)?;
 
-    let (part1, part2) = solve_for(&input);
+    let result = solve_for(&input);
 
-    println!("Part 1: {} | Part 2: {}", part1, part2);
+    println!("Solution: {}", result);
     Ok(())
 }
 
-fn solve_for(input: &str) -> (u64, u64) {
-    let mut part1 = 0;
-    let mut part2 = 0;
-
+fn solve_for(input: &str) -> u64 {
     let rooms: HashMap<char, Room> = input
         .trim()
         .split("\n\n\n")
@@ -64,7 +63,7 @@ fn solve_for(input: &str) -> (u64, u64) {
                 *room_name,
                 left.0,
                 left.1,
-                &vec![right, top, bot],
+                &[right, top, bot],
             );
             let left_right = dists_from_left.get(&right).copied();
             let left_top = dists_from_left.get(&top).copied();
@@ -79,7 +78,7 @@ fn solve_for(input: &str) -> (u64, u64) {
                 *room_name,
                 right.0,
                 right.1,
-                &vec![top, bot],
+                &[top, bot],
             );
             let right_top = dists_from_right.get(&top).copied();
             let right_bot = dists_from_right.get(&bot).copied();
@@ -91,7 +90,7 @@ fn solve_for(input: &str) -> (u64, u64) {
                 *room_name,
                 top.0,
                 top.1,
-                &vec![bot],
+                &[bot],
             );
             let top_bot = dists_from_top.get(&bot).copied();
 
@@ -112,7 +111,7 @@ fn solve_for(input: &str) -> (u64, u64) {
     let x = recursive_dists[&(9, 'T')];
     let part1 = x.left_right.expect("aargh") - 1;
 
-    (part1 as u64, part2)
+    part1 as u64
 }
 
 #[derive(Debug, Constructor)]
@@ -201,12 +200,12 @@ struct State1 {
 
 impl PartialOrd for State1 {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        self.cost.partial_cmp(&other.cost)
+        Some(self.cmp(other))
     }
 }
 impl Ord for State1 {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.partial_cmp(other).unwrap()
+        self.cost.cmp(&other.cost)
     }
 }
 
@@ -386,7 +385,7 @@ Room "2":
 ##..#
 ##.##
 "###;
-    let (part1, _) = solve_for(input);
+    let result = solve_for(input);
 
-    assert_eq!(part1, 19472200);
+    assert_eq!(result, 19472200);
 }

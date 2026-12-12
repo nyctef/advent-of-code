@@ -1,3 +1,5 @@
+#![allow(clippy::redundant_field_names)] // https://github.com/rust-lang/rust-clippy/issues/17525
+
 use std::collections::HashSet;
 
 use aoc_2026::util::*;
@@ -18,8 +20,6 @@ pub fn main() -> Result<()> {
 }
 
 fn solve_for(input: &str) -> (i64, u64) {
-    let mut part1;
-
     let line_re =
         Regex::new(r"acc = (acc|[-\d]+) (?:[+-]) (acc|[-\d]+)(?: if acc (<|>) ([-\d]+))?").unwrap();
 
@@ -27,7 +27,9 @@ fn solve_for(input: &str) -> (i64, u64) {
         .trim()
         .lines()
         .map(|l| {
-            let m = line_re.captures(l).expect(&format!("parse line {l}"));
+            let m = line_re
+                .captures(l)
+                .unwrap_or_else(|| panic!("parse line {l}"));
 
             // println!("{m:?}");
             let acc;
@@ -54,16 +56,15 @@ fn solve_for(input: &str) -> (i64, u64) {
         println!("{item} => {instr:?}");
         if let Some(cond) = instr.condition
             && let Some(check) = instr.check
+            && (cond == '<' && item >= check || cond == '>' && item <= check)
         {
-            if cond == '<' && item >= check || cond == '>' && item <= check {
-                continue;
-            }
+            continue;
         }
 
         item = apply(item, instr);
     }
 
-    part1 = item;
+    let part1 = item;
 
     let mut part2 = HashSet::new();
     part2.insert(2026);
