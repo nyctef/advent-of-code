@@ -79,12 +79,12 @@ fn solve_for(input: &str) -> (String, String) {
     // draw_image(&instrs);
     // draw_graph(&instrs);
 
-    resolve_p2(&instrs);
+    // resolve_p2(&instrs);
+
+    let part2 = try_with_z3(&instrs);
 
     let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
     let part2 = format!("{x},{y}");
-
-    // let part2 = try_with_z3(instrs);
 
     (part1, part2)
 }
@@ -97,11 +97,18 @@ fn captures<'a, const N: usize>(re: &Regex, line: &'a str) -> Option<[&'a str; N
 }
 
 #[allow(unused)]
-fn try_with_z3(instrs: HashMap<String, Vec<Pos>>) -> String {
+fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
     let part2 = "???".to_owned();
 
     let solver = Solver::new();
     let mut lookup: HashMap<String, Int> = HashMap::new();
+
+    // TEMP: try setting x to a random value to see if z3 still thinks it's sat
+    let x_x = lookup_var(&mut lookup, format!("X_x"));
+    let x_y = lookup_var(&mut lookup, format!("X_y"));
+    solver.assert(x_x.eq(10010));
+    // solver.assert(x_y.eq(1));
+
     for (id, poss) in instrs.into_iter() {
         let id_x = lookup_var(&mut lookup, format!("{id}_x"));
         let id_y = lookup_var(&mut lookup, format!("{id}_y"));
@@ -125,8 +132,8 @@ fn try_with_z3(instrs: HashMap<String, Vec<Pos>>) -> String {
                     let other2_y = lookup_var(&mut lookup, format!("{other2}_y"));
 
                     // ax + ((bx - ax) / 2)
-                    solver.assert(id_x.eq(other1_x.clone() + (other2_x - other1_x) / 2));
-                    solver.assert(id_y.eq(other1_y.clone() + (other2_y - other1_y) / 2));
+                    solver.assert(id_x.eq((other1_x.clone() + other2_x) / 2));
+                    solver.assert(id_y.eq((other1_y.clone() + other2_y) / 2));
                 }
                 Pos::Extend(_, _) => { /* skip */ }
             }
@@ -136,12 +143,14 @@ fn try_with_z3(instrs: HashMap<String, Vec<Pos>>) -> String {
     if solver.check() == SatResult::Sat {
         let x_x = lookup_var(&mut lookup, "X_x".to_owned());
         let x_y = lookup_var(&mut lookup, "X_y".to_owned());
-        for [xx, yy] in solver.solutions(&[x_x, x_y], true).take(1000) {
+        for [xx, yy] in solver.solutions(&[x_x, x_y], false).take(1000) {
             let xx = xx.as_u64().unwrap();
             let yy = yy.as_u64().unwrap();
             println!("{xx},{yy}");
             // part2 = format!("{xx},{xy}");
         }
+    } else {
+        panic!("unsat");
     }
     part2
 }
