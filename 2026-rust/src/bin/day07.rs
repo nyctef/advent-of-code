@@ -8,7 +8,10 @@ use std::{
     fs::File,
     io::Write,
 };
-use z3::{SatResult, Solver, ast::Int};
+use z3::{
+    SatResult, Solver,
+    ast::{Int, Real},
+};
 
 use crate::Pos::{Between, Extend};
 
@@ -103,12 +106,6 @@ fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
     let solver = Solver::new();
     let mut lookup: HashMap<String, Int> = HashMap::new();
 
-    // TEMP: try setting x to a random value to see if z3 still thinks it's sat
-    let x_x = lookup_var(&mut lookup, format!("X_x"));
-    let x_y = lookup_var(&mut lookup, format!("X_y"));
-    solver.assert(x_x.eq(10010));
-    // solver.assert(x_y.eq(1));
-
     for (id, poss) in instrs.into_iter() {
         let id_x = lookup_var(&mut lookup, format!("{id}_x"));
         let id_y = lookup_var(&mut lookup, format!("{id}_y"));
@@ -131,14 +128,39 @@ fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
                     let other2_x = lookup_var(&mut lookup, format!("{other2}_x"));
                     let other2_y = lookup_var(&mut lookup, format!("{other2}_y"));
 
-                    // ax + ((bx - ax) / 2)
-                    solver.assert(id_x.eq((other1_x.clone() + other2_x) / 2));
-                    solver.assert(id_y.eq((other1_y.clone() + other2_y) / 2));
+                    // between
+                    // solver.assert(
+                    //     id_x.to_real()
+                    //         .eq((other1_x.clone() + other2_x).to_real() / Real::from_rational(2, 1)),
+                    // );
+                    // solver.assert(id_y.to_real().eq((other1_y.clone() + other2_y).to_real() / Real::from_rational(2, 1)));
+                    solver.assert((id_x.clone() * 2).eq(other1_x.clone() + other2_x));
+                    solver.assert((id_y.clone() * 2).eq(other1_y.clone() + other2_y));
                 }
                 Pos::Extend(_, _) => { /* skip */ }
             }
         }
     }
+
+    // for x in 10012..=10055 {
+    //     for y in 12321..=12364 {
+    //         let on_x_edge = x == 10012 || x == 10055;
+    //         let on_y_edge = y == 12321 || y == 12364;
+    //         if !on_x_edge && !on_y_edge {
+    //             continue;
+    //         }
+    //         solver.push();
+    //         let x_x = lookup_var(&mut lookup, format!("X_x"));
+    //         let x_y = lookup_var(&mut lookup, format!("X_y"));
+    //         solver.assert(x_x.eq(x));
+    //         solver.assert(x_y.eq(y));
+
+    //         if solver.check() == SatResult::Sat {
+    //             println!("sat! at {x},{y}");
+    //         }
+    //         solver.pop(1);
+    //     }
+    // }
 
     if solver.check() == SatResult::Sat {
         let x_x = lookup_var(&mut lookup, "X_x".to_owned());
