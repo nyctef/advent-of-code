@@ -52,10 +52,10 @@ fn solve_for(input: &str) -> (u64, u64) {
             println!("room: {room_name}");
 
             let offset = size / 2;
-            let left = (CharGridIndexRC::new(offset, 0), true);
-            let right = (CharGridIndexRC::new(offset, size), true);
-            let top = (CharGridIndexRC::new(0, offset), false);
-            let bot = (CharGridIndexRC::new(size, offset), false);
+            let left = (CharGridIndexRC::new(offset, 0), Side::Left);
+            let right = (CharGridIndexRC::new(offset, size), Side::Left);
+            let top = (CharGridIndexRC::new(0, offset), Side::Top);
+            let bot = (CharGridIndexRC::new(size, offset), Side::Top);
 
             let dists_from_left = find_dists_recursive_inner(
                 tier,
@@ -186,7 +186,7 @@ fn find_dists_mundane_inner(
 struct State1 {
     cost: usize,
     pos: CharGridIndexRC,
-    is_left: bool,
+    is_left: Side,
 }
 
 impl PartialOrd for State1 {
@@ -200,15 +200,21 @@ impl Ord for State1 {
     }
 }
 
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+enum Side {
+    Left,
+    Top,
+}
+
 fn find_dists_recursive_inner(
     this_level: usize,
     rooms: &HashMap<char, Room>,
     recur_dists: &HashMap<(usize, char), Paths>,
     room_name: char,
     start: CharGridIndexRC,
-    start_left: bool,
-    target_points: &[(CharGridIndexRC, bool)],
-) -> HashMap<(CharGridIndexRC, bool), usize> {
+    start_side: Side,
+    target_points: &[(CharGridIndexRC, Side)],
+) -> HashMap<(CharGridIndexRC, Side), usize> {
     let grid = &rooms[&room_name].recursive;
 
     // produces a dists grid which is one larger in width/height
@@ -219,10 +225,7 @@ fn find_dists_recursive_inner(
     let size = grid.height();
 
     let mut dij = Dijkstra::new(|s: &State1| (s.pos, s.is_left));
-    dij.push(State1::new(0, start, start_left));
-
-    let top = false;
-    let left = true;
+    dij.push(State1::new(0, start, start_side));
 
     let results = dij.run_all(
         |s| {
@@ -230,7 +233,7 @@ fn find_dists_recursive_inner(
             let pos = s.pos;
             let is_left = s.is_left;
             let mut candidates = vec![];
-            if is_left {
+            if is_left == Side::Left {
                 let current_room_name = grid.index_opt(pos);
                 let left_room_name = grid.index_opt(pos + RCDirection::left());
                 if let Some(current_room_name) = current_room_name {
@@ -239,20 +242,20 @@ fn find_dists_recursive_inner(
                     //     .expect(&format!("key: {} {current_room_name}", this_level - 1));
                     let cr = recur_dists[&(this_level - 1, current_room_name)];
                     candidates.extend_from_slice(&[
-                        (pos, top, cr.left_top), // up-right to the top edge of this room
-                        (pos + RCDirection::right(), left, cr.left_right), // across to the left edge of next room
-                        (pos + RCDirection::down(), top, cr.left_bot), // right-down to the top edge of below room
+                        (pos, Side::Top, cr.left_top), // up-right to the top edge of this room
+                        (pos + RCDirection::right(), Side::Left, cr.left_right), // across to the left edge of next room
+                        (pos + RCDirection::down(), Side::Top, cr.left_bot), // right-down to the top edge of below room
                     ]);
                 }
 
                 if let Some(left_room_name) = left_room_name {
                     let lr = recur_dists[&(this_level - 1, left_room_name)];
                     candidates.extend_from_slice(&[
-                        (pos + RCDirection::left(), top, lr.right_top), // up-left to top edge of last room
-                        (pos + RCDirection::left(), left, lr.left_right), // across to left edge of last room
+                        (pos + RCDirection::left(), Side::Top, lr.right_top), // up-left to top edge of last room
+                        (pos + RCDirection::left(), Side::Left, lr.left_right), // across to left edge of last room
                         (
                             pos + RCDirection::left() + RCDirection::down(),
-                            top,
+                            Side::Top,
                             lr.right_bot,
                         ), // across to top edge of room left and down
                     ]);
@@ -263,20 +266,20 @@ fn find_dists_recursive_inner(
                 if let Some(current_room_name) = current_room_name {
                     let cr = recur_dists[&(this_level - 1, current_room_name)];
                     candidates.extend_from_slice(&[
-                        (pos, left, cr.left_top), // down-left to left edge of this room
-                        (pos + RCDirection::down(), top, cr.top_bot), // straight down through this room
-                        (pos + RCDirection::right(), left, cr.right_top), // down-right through this room, hit left edge of next room
+                        (pos, Side::Left, cr.left_top), // down-left to left edge of this room
+                        (pos + RCDirection::down(), Side::Top, cr.top_bot), // straight down through this room
+                        (pos + RCDirection::right(), Side::Left, cr.right_top), // down-right through this room, hit left edge of next room
                     ]);
                 }
 
                 if let Some(up_room_name) = up_room_name {
                     let ur = recur_dists[&(this_level - 1, up_room_name)];
                     candidates.extend_from_slice(&[
-                        (pos + RCDirection::up(), left, ur.left_bot), // up-left to left edge of above room
-                        (pos + RCDirection::up(), top, ur.top_bot), // straight up through above room
+                        (pos + RCDirection::up(), Side::Left, ur.left_bot), // up-left to left edge of above room
+                        (pos + RCDirection::up(), Side::Top, ur.top_bot), // straight up through above room
                         (
                             pos + RCDirection::up() + RCDirection::right(),
-                            left,
+                            Side::Left,
                             ur.right_bot,
                         ), // up then right to left edge of that room
                     ]);
@@ -288,11 +291,7 @@ fn find_dists_recursive_inner(
             let mut valid_candidates = vec![];
 
             for (next_pos, next_edge, additional_cost) in candidates {
-                if next_pos.row < 0 // TODO
-                    || next_pos.row > size
-                    || next_pos.col < 0
-                    || next_pos.col > size
-                {
+                if next_pos.row > size || next_pos.col > size {
                     // nonstandard check since we expect to go 1 extra off the right or bottom
                     continue;
                 }
