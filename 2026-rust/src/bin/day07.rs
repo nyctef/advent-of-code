@@ -9,8 +9,8 @@ use std::{
     io::Write,
 };
 use z3::{
-    SatResult, Solver,
-    ast::{Int, Real},
+    Params, SatResult, Solver,
+    ast::{Bool, Int, Real},
 };
 
 use crate::Pos::{Between, Extend};
@@ -49,7 +49,7 @@ fn solve_for(input: &str) -> (String, String) {
                 let id = id.to_owned();
                 vec![
                     (id.to_owned(), Pos::From(dx, dy, id2.clone())),
-                    (id2.clone(), Pos::From(-dx, -dy, id)),
+                    // (id2.clone(), Pos::From(-dx, -dy, id)),
                 ]
             } else if let Some([id, id1, id2]) = captures(&between_re, l) {
                 // id is between id1 and id2
@@ -86,8 +86,8 @@ fn solve_for(input: &str) -> (String, String) {
 
     let part2 = try_with_z3(&instrs);
 
-    let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
-    let part2 = format!("{x},{y}");
+    // let (x, y) = resolve(&instrs, "X", HashSet::new(), 0).unwrap();
+    // let part2 = format!("{x},{y}");
 
     (part1, part2)
 }
@@ -104,7 +104,24 @@ fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
     let part2 = "???".to_owned();
 
     let solver = Solver::new();
-    let mut lookup: HashMap<String, Int> = HashMap::new();
+    let mut lookup: HashMap<String, Real> = HashMap::new();
+
+    // TEMP: try setting x to a random value to see if z3 still thinks it's sat
+    // let x_x = lookup_var(&mut lookup, format!("X_x"));
+    // let x_y = lookup_var(&mut lookup, format!("X_y"));
+    // solver.assert(x_x.eq(10010));
+    // solver.assert(x_y.eq(1));
+
+    let mut n = 0;
+    let mut tracked: HashMap<Bool, Bool> = HashMap::new();
+    let mut track = |c: Bool| {
+        let label = Bool::new_const(format!("c{n}"));
+        // println!("c{n}: {c}");
+        solver.assert_and_track(&c, &label);
+
+        tracked.insert(label, c);
+        n += 1;
+    };
 
     for (id, poss) in instrs.into_iter() {
         let id_x = lookup_var(&mut lookup, format!("{id}_x"));
@@ -112,15 +129,15 @@ fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
         for pos in poss.iter() {
             match pos {
                 Pos::At(x, y) => {
-                    solver.assert(id_x.eq(*x));
-                    solver.assert(id_y.eq(*y));
+                    track(id_x.eq(Real::from_rational(*x, 1)));
+                    track(id_y.eq(Real::from_rational(*y, 1)));
                 }
                 Pos::From(dx, dy, other) => {
                     let other_x = lookup_var(&mut lookup, format!("{other}_x"));
                     let other_y = lookup_var(&mut lookup, format!("{other}_y"));
 
-                    solver.assert(id_x.eq(other_x + *dx));
-                    solver.assert(id_y.eq(other_y + *dy));
+                    track(id_x.eq(other_x + Real::from_rational(*dx, 1)));
+                    track(id_y.eq(other_y + Real::from_rational(*dy, 1)));
                 }
                 Pos::Between(other1, other2) => {
                     let other1_x = lookup_var(&mut lookup, format!("{other1}_x"));
@@ -128,58 +145,45 @@ fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
                     let other2_x = lookup_var(&mut lookup, format!("{other2}_x"));
                     let other2_y = lookup_var(&mut lookup, format!("{other2}_y"));
 
-                    // between
-                    // solver.assert(
-                    //     id_x.to_real()
-                    //         .eq((other1_x.clone() + other2_x).to_real() / Real::from_rational(2, 1)),
-                    // );
-                    // solver.assert(id_y.to_real().eq((other1_y.clone() + other2_y).to_real() / Real::from_rational(2, 1)));
-                    solver.assert((id_x.clone() * 2).eq(other1_x.clone() + other2_x));
-                    solver.assert((id_y.clone() * 2).eq(other1_y.clone() + other2_y));
+                    track(
+                        (id_x.clone() * Real::from_rational(2, 1)).eq(other1_x.clone() + other2_x),
+                    );
+                    track(
+                        (id_y.clone() * Real::from_rational(2, 1)).eq(other1_y.clone() + other2_y),
+                    );
                 }
                 Pos::Extend(_, _) => { /* skip */ }
             }
         }
     }
 
-    // for x in 10012..=10055 {
-    //     for y in 12321..=12364 {
-    //         let on_x_edge = x == 10012 || x == 10055;
-    //         let on_y_edge = y == 12321 || y == 12364;
-    //         if !on_x_edge && !on_y_edge {
-    //             continue;
-    //         }
-    //         solver.push();
-    //         let x_x = lookup_var(&mut lookup, format!("X_x"));
-    //         let x_y = lookup_var(&mut lookup, format!("X_y"));
-    //         solver.assert(x_x.eq(x));
-    //         solver.assert(x_y.eq(y));
+    let mut params = Params::new();
+    params.set_bool("core.minimize", true);
+    solver.set_params(&params);
 
-    //         if solver.check() == SatResult::Sat {
-    //             println!("sat! at {x},{y}");
-    //         }
-    //         solver.pop(1);
-    //     }
-    // }
+    let result = solver.check();
 
-    if solver.check() == SatResult::Sat {
+    if result == SatResult::Sat {
         let x_x = lookup_var(&mut lookup, "X_x".to_owned());
         let x_y = lookup_var(&mut lookup, "X_y".to_owned());
         for [xx, yy] in solver.solutions(&[x_x, x_y], false).take(1000) {
-            let xx = xx.as_u64().unwrap();
-            let yy = yy.as_u64().unwrap();
-            println!("{xx},{yy}");
+            let xx = xx.as_rational().unwrap();
+            let yy = yy.as_rational().unwrap();
+            println!("{xx:?},{yy:?}");
             // part2 = format!("{xx},{xy}");
         }
     } else {
-        panic!("unsat");
+        for label in solver.get_unsat_core() {
+            println!("{label}: {}", tracked[&label]);
+        }
+        panic!("not sat: {result:?}");
     }
     part2
 }
 
-fn lookup_var(l: &mut HashMap<String, Int>, name: String) -> Int {
+fn lookup_var(l: &mut HashMap<String, Real>, name: String) -> Real {
     l.entry(name.clone())
-        .or_insert_with(|| Int::fresh_const(&name))
+        .or_insert_with(|| Real::fresh_const(&name))
         .clone()
 }
 
