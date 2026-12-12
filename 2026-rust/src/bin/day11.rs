@@ -82,7 +82,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                     } else {
                         -instr.shift - p
                     };
-                    dbg!(instr, p, candidate);
+                    // dbg!(instr, p, candidate);
                     if cond == '<' && candidate < check || cond == '>' && candidate > check {
                         vec![p, candidate]
                     } else {
