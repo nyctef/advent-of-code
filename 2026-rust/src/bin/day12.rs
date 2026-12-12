@@ -36,7 +36,7 @@ fn solve_for(input: &str) -> (u64, u64) {
         })
         .collect();
     let size = rooms.values().next().unwrap().mundane.width();
-    let room_names = rooms.keys();
+    let room_names = rooms.keys().collect_vec();
 
     let mut recursive_dists = HashMap::new();
 
@@ -46,56 +46,68 @@ fn solve_for(input: &str) -> (u64, u64) {
 
     // dbg!(&rooms, &recursive_dists);
 
-    for room_name in room_names {
-        println!("room: {room_name}");
+    for tier in 1..=9 {
+        println!("tier {tier}");
+        for &room_name in &room_names {
+            println!("room: {room_name}");
 
-        let offset = size / 2;
-        let left = (CharGridIndexRC::new(offset, 0), true);
-        let right = (CharGridIndexRC::new(offset, size), true);
-        let top = (CharGridIndexRC::new(0, offset), false);
-        let bot = (CharGridIndexRC::new(size, offset), false);
+            let offset = size / 2;
+            let left = (CharGridIndexRC::new(offset, 0), true);
+            let right = (CharGridIndexRC::new(offset, size), true);
+            let top = (CharGridIndexRC::new(0, offset), false);
+            let bot = (CharGridIndexRC::new(size, offset), false);
 
-        let dists_from_left = find_dists_recursive_inner(
-            1,
-            &rooms,
-            &recursive_dists,
-            *room_name,
-            left.0,
-            left.1,
-            true,
-        );
-        let left_right = dists_from_left.get(&right).copied();
-        let left_top = dists_from_left.get(&top).copied();
-        let left_bot = dists_from_left.get(&bot).copied();
+            let dists_from_left = find_dists_recursive_inner(
+                tier,
+                &rooms,
+                &recursive_dists,
+                *room_name,
+                left.0,
+                left.1,
+                &vec![right, top, bot],
+            );
+            let left_right = dists_from_left.get(&right).copied();
+            let left_top = dists_from_left.get(&top).copied();
+            let left_bot = dists_from_left.get(&bot).copied();
 
-        // dbg!(left_right, left_top, left_bot);
+            // dbg!(left_right, left_top, left_bot);
 
-        let dists_from_right = find_dists_recursive_inner(
-            1,
-            &rooms,
-            &recursive_dists,
-            *room_name,
-            right.0,
-            right.1,
-            false, // TODO: this probably needs to change so that we specify particular target points
-        );
-        let right_top = dists_from_right.get(&top).copied();
-        let right_bot = dists_from_right.get(&bot).copied();
+            let dists_from_right = find_dists_recursive_inner(
+                tier,
+                &rooms,
+                &recursive_dists,
+                *room_name,
+                right.0,
+                right.1,
+                &vec![top, bot],
+            );
+            let right_top = dists_from_right.get(&top).copied();
+            let right_bot = dists_from_right.get(&bot).copied();
 
-        let dists_from_top =
-            find_dists_recursive_inner(1, &rooms, &recursive_dists, *room_name, top.0, top.1, true);
-        let top_bot = dists_from_top.get(&bot).copied();
+            let dists_from_top = find_dists_recursive_inner(
+                tier,
+                &rooms,
+                &recursive_dists,
+                *room_name,
+                top.0,
+                top.1,
+                &vec![bot],
+            );
+            let top_bot = dists_from_top.get(&bot).copied();
 
-        let paths = Paths::new(
-            left_right, top_bot, left_top, left_bot, right_top, right_bot,
-        );
+            let paths = Paths::new(
+                left_right, top_bot, left_top, left_bot, right_top, right_bot,
+            );
 
-        recursive_dists.insert((1, *room_name), paths);
+            recursive_dists.insert((tier, *room_name), paths);
+        }
+        // dbg!(&recursive_dists.keys().sorted().collect_vec());
     }
 
-    // dbg!(&recursive_dists);
+    let x = recursive_dists[&(9, 'T')];
+    let part1 = x.left_right.expect("aargh");
 
-    (part1, part2)
+    (part1 as u64, part2)
 }
 
 #[derive(Debug, Constructor)]
@@ -195,7 +207,7 @@ fn find_dists_recursive_inner(
     room_name: char,
     start: CharGridIndexRC,
     start_left: bool,
-    aim_bot_right: bool,
+    target_points: &[(CharGridIndexRC, bool)],
 ) -> HashMap<(CharGridIndexRC, bool), usize> {
     let grid = &rooms[&room_name].recursive;
 
@@ -205,12 +217,6 @@ fn find_dists_recursive_inner(
 
     assert!(grid.height() == grid.width());
     let size = grid.height();
-
-    let target_condition: Box<dyn Fn(CharGridIndexRC) -> bool> = if aim_bot_right {
-        Box::new(|pos: CharGridIndexRC| pos.row == size || pos.col == size)
-    } else {
-        Box::new(|pos: CharGridIndexRC| pos.row == 0 || pos.col == 0)
-    };
 
     let mut dij = Dijkstra::new(|s: &State1| (s.pos, s.is_left));
     dij.push(State1::new(0, start, start_left));
@@ -228,6 +234,9 @@ fn find_dists_recursive_inner(
                 let current_room_name = grid.index_opt(pos);
                 let left_room_name = grid.index_opt(pos + RCDirection::left());
                 if let Some(current_room_name) = current_room_name {
+                    // recur_dists
+                    //     .get(&(this_level - 1, current_room_name))
+                    //     .expect(&format!("key: {} {current_room_name}", this_level - 1));
                     let cr = recur_dists[&(this_level - 1, current_room_name)];
                     candidates.extend_from_slice(&[
                         (pos, top, cr.left_top), // up-right to the top edge of this room
@@ -295,7 +304,7 @@ fn find_dists_recursive_inner(
 
             valid_candidates
         },
-        |s| target_condition(s.pos),
+        |s| target_points.contains(&(s.pos, s.is_left)),
     );
 
     // dbg!(&results);
