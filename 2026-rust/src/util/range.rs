@@ -18,6 +18,10 @@ impl Range {
         Self::new(x, x + 1)
     }
 
+    pub fn full() -> Self {
+        Self::new(i64::MIN, i64::MAX)
+    }
+
     pub fn min(&self) -> i64 {
         self.min
     }
@@ -61,12 +65,19 @@ impl Range {
         Self::new(self.min.max(left), self.max.max(left))
     }
 
+    pub fn clip_with(&self, clip: Range) -> Range {
+        self.trim_left_in(clip.min).trim_right_ex(clip.max)
+    }
+
     pub fn shift(&self, offset: i64) -> Range {
         Self::new(self.min + offset, self.max + offset)
     }
 
     pub fn mul(&self, factor: i64) -> Range {
         if factor < 0 {
+            // note this only works because this is a range on integers;
+            // for real numbers we'd need to be able to track that
+            // this is now a half-open range in the other direction: (x, y]
             Self::new(self.max * factor + 1, self.min * factor + 1)
         } else {
             Self::new(self.min * factor, self.max * factor)
@@ -75,6 +86,46 @@ impl Range {
 
     pub fn union_to_one(&self, other: &Range) -> Range {
         Self::new(self.min.min(other.min), self.max.max(other.max))
+    }
+
+    pub fn contains(&self, x: i64) -> bool {
+        x >= self.min && x < self.max
+    }
+
+    pub fn split_to_right_at(&self, x: i64) -> (Option<Range>, Option<Range>) {
+        if x >= self.max {
+            (Some(*self), None)
+        } else if x < self.min {
+            (None, Some(*self))
+        } else {
+            (Some(self.trim_right_ex(x)), Some(self.trim_left_in(x)))
+        }
+    }
+
+    /// returns: leftover of smaller range, overlapping part, leftover of larger range
+    pub fn overlap_and_tails(
+        mut r1: Range,
+        mut r2: Range,
+    ) -> (Option<Range>, Option<Range>, Option<Range>) {
+        if r2.min < r1.min {
+            (r1, r2) = (r2, r1)
+        }
+
+        let (mut med, high) = r2.split_to_right_at(r1.max);
+        let (low, mut med2) = r1.split_to_right_at(r2.min);
+
+        // normalize empty ranges to None
+        // TODO: should probably do this for low and high as well
+        if med.is_some_and(|m| m.is_empty()) {
+            med = None;
+        }
+        if med2.is_some_and(|m| m.is_empty()) {
+            med2 = None;
+        }
+
+        assert!(med == med2, "{med:?} == {med2:?}");
+
+        (low, med, high)
     }
 }
 
@@ -98,6 +149,11 @@ fn test_trim() {
     assert_eq!(Range::new(0, 10).trim_left_in(9), Range::new(9, 10));
     assert_eq!(Range::new(0, 10).trim_left_in(10), Range::new(10, 10));
     assert_eq!(Range::new(0, 10).trim_left_in(11), Range::new(11, 11));
+
+    assert_eq!(
+        Range::new(0, 10).clip_with(Range::new(-3, 4)),
+        Range::new(0, 4)
+    );
 }
 
 #[test]
@@ -116,5 +172,68 @@ fn test_union() {
     assert_eq!(
         Range::new(0, 3).union_to_one(&Range::new(6, 10)),
         Range::new(0, 10)
+    );
+}
+
+#[test]
+fn test_contains() {
+    assert_eq!(Range::new(0, 2).contains(-1), false);
+    assert_eq!(Range::new(0, 2).contains(0), true);
+    assert_eq!(Range::new(0, 2).contains(1), true);
+    assert_eq!(Range::new(0, 2).contains(2), false);
+}
+
+#[test]
+fn test_split() {
+    assert_eq!(
+        Range::new(0, 10).split_to_right_at(5),
+        (Some(Range::new(0, 5)), Some(Range::new(5, 10)))
+    );
+    assert_eq!(
+        Range::new(0, 10).split_to_right_at(9),
+        (Some(Range::new(0, 9)), Some(Range::new(9, 10)))
+    );
+    assert_eq!(
+        Range::new(0, 10).split_to_right_at(10),
+        (Some(Range::new(0, 10)), None)
+    );
+    assert_eq!(
+        Range::new(0, 10).split_to_right_at(-1),
+        (None, Some(Range::new(0, 10)))
+    );
+}
+
+#[test]
+fn test_overlap_and_tails() {
+    // overlapping with a margin
+    assert_eq!(
+        Range::overlap_and_tails(Range::new(0, 10), Range::new(5, 15)),
+        (
+            Some(Range::new(0, 5)),
+            Some(Range::new(5, 10)),
+            Some(Range::new(10, 15))
+        )
+    );
+
+    // overlapping at one value
+    assert_eq!(
+        Range::overlap_and_tails(Range::new(0, 12), Range::new(11, 15)),
+        (
+            Some(Range::new(0, 11)),
+            Some(Range::new(11, 12)),
+            Some(Range::new(12, 15))
+        )
+    );
+
+    // not overlapping with a margin
+    assert_eq!(
+        Range::overlap_and_tails(Range::new(0, 10), Range::new(15, 20)),
+        (Some(Range::new(0, 10)), None, Some(Range::new(15, 20)))
+    );
+
+    // touching but not overlapping
+    assert_eq!(
+        Range::overlap_and_tails(Range::new(0, 10), Range::new(10, 15)),
+        (Some(Range::new(0, 10)), None, Some(Range::new(10, 15)))
     );
 }
