@@ -60,6 +60,18 @@ impl Range {
     pub fn trim_left_in(&self, left: i64) -> Range {
         Self::new(self.min.max(left), self.max.max(left))
     }
+
+    pub fn shift(&self, offset: i64) -> Range {
+        Self::new(self.min + offset, self.max + offset)
+    }
+
+    pub fn mul(&self, factor: i64) -> Range {
+        if factor < 0 {
+            Self::new(dbg!(self.max * factor + 1), dbg!(self.min * factor + 1))
+        } else {
+            Self::new(self.min * factor, self.max * factor)
+        }
+    }
 }
 
 #[test]
@@ -82,4 +94,15 @@ fn test_trim() {
     assert_eq!(Range::new(0, 10).trim_left_in(9), Range::new(9, 10));
     assert_eq!(Range::new(0, 10).trim_left_in(10), Range::new(10, 10));
     assert_eq!(Range::new(0, 10).trim_left_in(11), Range::new(11, 11));
+}
+
+#[test]
+fn test_transforms() {
+    assert_eq!(Range::new(0, 10).shift(3), Range::new(3, 13));
+
+    assert_eq!(Range::new(0, 10).mul(-1), Range::new(-9, 1));
+    assert_eq!(Range::single(3).mul(-1), Range::single(-3));
+
+    assert_eq!(Range::new(0, 3).mul(3), Range::new(0, 9));
+    assert_eq!(Range::new(1, 3).mul(3), Range::new(3, 9));
 }
