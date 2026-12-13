@@ -1,4 +1,6 @@
-#[derive(Debug, Eq, PartialEq, Clone, Copy)]
+use std::fmt::Debug;
+
+#[derive(Eq, PartialEq, Clone, Copy)]
 pub struct Range {
     min: i64, // inclusive
     max: i64, // exclusive
@@ -70,7 +72,12 @@ impl Range {
     }
 
     pub fn shift(&self, offset: i64) -> Range {
-        Self::new(self.min + offset, self.max + offset)
+        // TODO: is saturating the correct behavior here?
+        // assuming that i64::min/max is basically being treated as infinity
+        Self::new(
+            self.min.saturating_add(offset),
+            self.max.saturating_add(offset),
+        )
     }
 
     pub fn mul(&self, factor: i64) -> Range {
@@ -82,6 +89,10 @@ impl Range {
         } else {
             Self::new(self.min * factor, self.max * factor)
         }
+    }
+
+    pub fn expand(&self, shift: i64) -> Range {
+        Self::new(self.min - shift, self.max + shift)
     }
 
     pub fn union_to_one(&self, other: &Range) -> Range {
@@ -126,6 +137,12 @@ impl Range {
         assert!(med == med2, "{med:?} == {med2:?}");
 
         (low, med, high)
+    }
+}
+
+impl Debug for Range {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "range[{},{})", self.min, self.max)
     }
 }
 

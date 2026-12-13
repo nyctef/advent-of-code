@@ -1,6 +1,7 @@
 #![allow(clippy::redundant_field_names)] // https://github.com/rust-lang/rust-clippy/issues/17525
 
 use std::collections::HashSet;
+use std::fmt::Debug;
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
@@ -85,14 +86,63 @@ fn solve_for(input: &str) -> (i64, u64) {
             clipping_range = clipping_range.union_to_one(&candidate);
         }
         // println!("setting range at {i} to {clipping_range:?}");
-        max_ranges[i] = clipping_range;
+        // expand just to try and avoid off-by-one errors: this is only a rough bound rather than an exact range anyway
+        max_ranges[i] = clipping_range.expand(1);
     }
 
     for (i, range) in max_ranges.iter().enumerate() {
         println!("{i}: {range:?}");
     }
 
-    todo!();
+    let mut final_ranges = vec![(1, Range::full())];
+    for (i, &instr) in instrs.iter().enumerate() {
+        if instr.check.is_none() && instr.condition.is_none() {
+            // just shift all ranges
+            final_ranges = final_ranges
+                .into_iter()
+                .map(|(c, r)| (c, apply_backwards_to_range(r, &instr)))
+                .collect_vec()
+        } else {
+            final_ranges = final_ranges
+                .into_iter()
+                .flat_map(|(c, r)| {
+                    let (remainder, matching) = if instr.condition.unwrap() == '>' {
+                        //
+                        r.split_to_right_at(instr.check.unwrap() - 1)
+                    } else {
+                        let (m, r) = r.split_to_right_at(instr.check.unwrap());
+                        (r, m)
+                    };
+
+                    let matching = matching.map(|m| apply_backwards_to_range(m, &instr));
+
+                    if remainder.is_none() {
+                        return vec![(c, matching.unwrap())];
+                    } else if matching.is_none() {
+                        return vec![(c, remainder.unwrap())];
+                    }
+
+                    let (low, overlap, high) =
+                        Range::overlap_and_tails(remainder.unwrap(), matching.unwrap());
+
+                    println!("l {low:?} o {overlap:?} h {high:?}");
+
+                    [(c, low), (2 * c, overlap), (c, high)]
+                        .into_iter()
+                        .filter_map(|(c, r)| match r {
+                            Some(x) => Some((c, x)),
+                            None => None,
+                        })
+                        .collect_vec()
+                })
+                .map(|(c, r)| (c, r.clip_with(max_ranges[i])))
+                .collect_vec();
+        }
+
+        println!("after {instr:?} : {final_ranges:?}");
+    }
+
+    /*
 
     let mut part2 = HashSet::new();
     part2.insert(2026);
@@ -132,7 +182,9 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     //
 
-    (part1, part2.len() as u64)
+    */
+
+    (part1, 1234)
 }
 
 fn apply_backwards_to_range(clipping_range: Range, instr: &Instr) -> Range {
@@ -163,12 +215,22 @@ fn apply(acc: i64, instr: Instr) -> i64 {
     }
 }
 
-#[derive(Debug, Eq, PartialEq, Clone, Copy, Constructor)]
+#[derive(Eq, PartialEq, Clone, Copy, Constructor)]
 struct Instr {
     acc: char, // + or -
     shift: i64,
     condition: Option<char>, // < or >
     check: Option<i64>,
+}
+
+impl Debug for Instr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}acc", self.shift, self.acc)?;
+        if self.condition.is_some() {
+            write!(f, " if {} {}", self.condition.unwrap(), self.check.unwrap())?;
+        }
+        Ok(())
+    }
 }
 
 #[test]
