@@ -23,7 +23,7 @@ fn solve_for(input: &str) -> (i64, u64) {
     let line_re =
         Regex::new(r"acc = (acc|[-\d]+) (?:[+-]) (acc|[-\d]+)(?: if acc (<|>) ([-\d]+))?").unwrap();
 
-    let instrs = input
+    let mut instrs = input
         .trim()
         .lines()
         .map(|l| {
@@ -49,7 +49,12 @@ fn solve_for(input: &str) -> (i64, u64) {
         })
         .collect_vec();
 
-    // dbg!(&instrs);
+    // shift onto zero for simplicity
+    // instrs.push(Instr::new('+', -2026, None, None));
+
+    // for instr in &instrs {
+    //     println!("{instr:?}");
+    // }
 
     let mut item = 2026;
     for &instr in &instrs {
@@ -95,9 +100,13 @@ fn solve_for(input: &str) -> (i64, u64) {
                 })
                 .collect();
         }
+
+        println!("---");
+        println!("{instr:?}");
+        println!("{:?}", part2.iter().sorted().collect_vec());
     }
 
-    // println!("{:?}", part2.iter().sorted().collect_vec());
+    //
 
     (part1, part2.len() as u64)
 }
@@ -107,7 +116,6 @@ fn matches_condition(check: i64, cond: char, x: i64) -> bool {
 }
 
 fn apply_backwards(instr: Instr, p: i64) -> i64 {
-    
     if instr.acc == '+' {
         p - instr.shift
     } else {
