@@ -1,6 +1,6 @@
 use std::fmt::Debug;
 
-#[derive(Eq, PartialEq, Clone, Copy)]
+#[derive(Eq, PartialEq, Clone, Copy, Hash)]
 pub struct Range {
     min: i64, // inclusive
     max: i64, // exclusive

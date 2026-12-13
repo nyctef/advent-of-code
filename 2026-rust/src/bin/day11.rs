@@ -1,6 +1,7 @@
 #![allow(clippy::redundant_field_names)] // https://github.com/rust-lang/rust-clippy/issues/17525
 
-use std::collections::HashSet;
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet, hash_set};
 use std::fmt::Debug;
 
 use aoc_2026::util::*;
@@ -97,11 +98,11 @@ fn solve_for(input: &str) -> (i64, u64) {
     let mut final_ranges = vec![(1, Range::full())];
     for (i, &instr) in instrs.iter().enumerate() {
         println!("---------");
-        println!("instr {i}: {instr:?}");
+        println!("instr {i}: {instr:?} len {}", final_ranges.len());
 
         final_ranges = final_ranges
             .iter()
-            .map(|(c, r)| (*c, dbg!(r.clip_with(max_ranges[i]))))
+            .map(|(c, r)| (*c, (r.clip_with(max_ranges[i]))))
             .collect_vec();
 
         if instr.check.is_none() && instr.condition.is_none() {
@@ -133,7 +134,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                     let (low, overlap, high) =
                         Range::overlap_and_tails(remainder.unwrap(), matching.unwrap());
 
-                    println!("l {low:?} o {overlap:?} h {high:?}");
+                    // println!("l {low:?} o {overlap:?} h {high:?}");
 
                     [(c, low), (2 * c, overlap), (c, high)]
                         .into_iter()
@@ -147,7 +148,9 @@ fn solve_for(input: &str) -> (i64, u64) {
                 .collect_vec();
         }
 
-        println!("after : {final_ranges:?}");
+        final_ranges = dedupe_ranges(&final_ranges);
+
+        // println!("after : {final_ranges:?}");
     }
 
     /*
@@ -199,6 +202,21 @@ fn solve_for(input: &str) -> (i64, u64) {
         .sum();
 
     (part1, part2)
+}
+
+fn dedupe_ranges(rs: &[(u64, Range)]) -> Vec<(u64, Range)> {
+    let mut result = HashMap::new();
+    for (c, r) in rs {
+        match result.entry(r) {
+            Entry::Occupied(mut o) => {
+                o.insert(o.get() + c);
+            }
+            Entry::Vacant(v) => {
+                v.insert(*c);
+            }
+        }
+    }
+    result.into_iter().map(|(r, c)| (c, *r)).collect_vec()
 }
 
 fn apply_backwards_to_range(clipping_range: Range, instr: &Instr) -> Range {
