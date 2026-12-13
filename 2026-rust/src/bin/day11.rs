@@ -143,6 +143,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                         })
                         .collect_vec()
                 })
+                .filter(|(_, r)| !r.is_empty())
                 .collect_vec();
         }
 
