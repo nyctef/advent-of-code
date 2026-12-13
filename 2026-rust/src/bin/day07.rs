@@ -10,7 +10,7 @@ use std::{
 };
 use z3::{
     Params, SatResult, Solver,
-    ast::{Bool, Int, Real},
+    ast::{Bool, Real},
 };
 
 use crate::Pos::{Between, Extend};
@@ -123,7 +123,7 @@ fn try_with_z3(instrs: &HashMap<String, Vec<Pos>>) -> String {
         n += 1;
     };
 
-    for (id, poss) in instrs.into_iter() {
+    for (id, poss) in instrs.iter() {
         let id_x = lookup_var(&mut lookup, format!("{id}_x"));
         let id_y = lookup_var(&mut lookup, format!("{id}_y"));
         for pos in poss.iter() {
@@ -219,7 +219,7 @@ fn draw_graph(instrs: &HashMap<String, Vec<Pos>>) {
 
             let color = if referenced
                 .iter()
-                .all(|r| points.iter().filter(|(p, _, _)| p == r).next().is_some())
+                .all(|r| points.iter().find(|(p, _, _)| p == r).is_some())
             {
                 "green"
             } else {
@@ -266,11 +266,11 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
         }
     }
 
-    let all_points: HashSet<String> = instrs
+    let _all_points: HashSet<String> = instrs
         .iter()
         .flat_map(|(k, v)| {
             let mut result = vec![k.clone()];
-            result.extend(v.iter().flat_map(|pos| extract_referenced_ids(pos)));
+            result.extend(v.iter().flat_map(extract_referenced_ids));
             result
         })
         .collect();
@@ -313,10 +313,10 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
         for (id2, b2) in &betweens {
             let mut b1s = HashSet::new();
             b1s.insert(id1.clone());
-            b1s.extend(extract_referenced_ids(&b1));
+            b1s.extend(extract_referenced_ids(b1));
             let mut b2s = HashSet::new();
             b2s.insert(id2.clone());
-            b2s.extend(extract_referenced_ids(&b2));
+            b2s.extend(extract_referenced_ids(b2));
 
             let intersec = b1s.intersection(&b2s).collect_vec();
             if intersec.len() > 1 {
@@ -324,7 +324,7 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
                 let mut found = false;
 
                 for cl in &mut colinears {
-                    if cl.iter().filter(|c| intersec.contains(&c)).count() >= 2 {
+                    if cl.iter().filter(|c| intersec.contains(c)).count() >= 2 {
                         println!("  which are also collinear with {cl:?}");
                         cl.extend(intersec.iter().map(|&x| x.clone()));
                         found = true;
@@ -334,8 +334,8 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
                     let mut cl = HashSet::new();
                     println!("  which start a new group");
                     // we've determined that b1 and b2 are collinear, so we should be able to start a new group with the whole lot
-                    cl.extend(b1s.iter().map(|x| x.clone()));
-                    cl.extend(b2s.iter().map(|x| x.clone()));
+                    cl.extend(b1s.iter().cloned());
+                    cl.extend(b2s.iter().cloned());
                     colinears.push(cl);
                 }
             } else if intersec.len() == 1 {
@@ -416,8 +416,8 @@ fn resolve_p2(instrs: &HashMap<String, Vec<Pos>>) {
 
 fn check_are_collinear(x: (u32, u32), y: (u32, u32), z: (u32, u32)) -> bool {
     // https://math.stackexchange.com/questions/405966/
-    return (y.1 as i64 - x.1 as i64) * (z.0 as i64 - y.0 as i64)
-        == (z.1 as i64 - y.1 as i64) * (y.0 as i64 - x.0 as i64);
+    (y.1 as i64 - x.1 as i64) * (z.0 as i64 - y.0 as i64)
+        == (z.1 as i64 - y.1 as i64) * (y.0 as i64 - x.0 as i64)
 }
 
 fn union_set_union<'a>(parents: &'a mut HashMap<String, String>, i: &'a String, j: &'a String) {
@@ -433,11 +433,11 @@ fn union_set_union<'a>(parents: &'a mut HashMap<String, String>, i: &'a String, 
 
 fn union_set_find<'a>(parents: &'a HashMap<String, String>, start: &'a String) -> &'a String {
     let p = &parents[start];
-    return if p != start {
-        union_set_find(parents, &p)
+    if p != start {
+        union_set_find(parents, p)
     } else {
         start
-    };
+    }
 }
 
 #[allow(unused)]

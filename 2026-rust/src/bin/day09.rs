@@ -63,7 +63,7 @@ fn solve_for(input: &str) -> (usize, usize) {
             valid_patch_sets.push(valid_patches);
         }
 
-        assert!(valid_patch_sets.iter().all(|vps| vps.len() >= 1));
+        assert!(valid_patch_sets.iter().all(|vps| !vps.is_empty()));
 
         next_patch_sets = vec![];
         for vps in valid_patch_sets {
@@ -115,19 +115,16 @@ fn solve_for(input: &str) -> (usize, usize) {
         // println!("after resolving unambig");
         // pretty_print_grid(&n);
 
-        match check_validity(&n, false) {
-            Some(valid) => {
-                if valid {
-                    println!("grid valid, completing");
-                    grid = n;
-                    break;
-                } else {
-                    // println!("grid invalid, stopping");
-                    // definitely invalid, backtrack
-                    continue;
-                }
+        if let Some(valid) = check_validity(&n, false) {
+            if valid {
+                println!("grid valid, completing");
+                grid = n;
+                break;
+            } else {
+                // println!("grid invalid, stopping");
+                // definitely invalid, backtrack
+                continue;
             }
-            None => {}
         }
 
         let np = n
@@ -331,7 +328,7 @@ fn find_damaged_areas(grid: &CharGrid) -> Vec<Vec<CharGridIndexRC>> {
     let mut result = vec![];
 
     while !unspec_points.is_empty() {
-        let next_start = unspec_points.iter().next().unwrap().clone();
+        let next_start = *unspec_points.iter().next().unwrap();
         unspec_points.remove(&next_start);
         let mut this_area = vec![];
 
@@ -396,7 +393,7 @@ fn resolve_all(grid: &mut CharGrid) -> bool {
 
         let resolved = match resolve(possible_connections) {
             Ok(r) => r,
-            Err(err) => {
+            Err(_err) => {
                 // found a contradiction
                 return false;
             }
@@ -413,7 +410,7 @@ fn resolve_all(grid: &mut CharGrid) -> bool {
         }
     }
 
-    return true;
+    true
 }
 
 // Some(true) -> valid and complete, success
@@ -432,7 +429,7 @@ fn check_validity(g: &CharGrid, log: bool) -> Option<bool> {
     let mut has_invalid_loop = false;
     'to_check: while !points_to_check.is_empty() {
         let mut this_loop_contains_00 = false;
-        let next_start = points_to_check.iter().next().unwrap().clone();
+        let next_start = *points_to_check.iter().next().unwrap();
         points_to_check.remove(&next_start);
         let c = g[next_start];
 
@@ -492,13 +489,13 @@ fn check_validity(g: &CharGrid, log: bool) -> Option<bool> {
 
 fn pick_a_direction(c: char) -> RCDirection {
     if connects_when_on_left(c) == Some(true) {
-        return RCDirection::right();
+        RCDirection::right()
     } else if connects_when_on_right(c) == Some(true) {
-        return RCDirection::left();
+        RCDirection::left()
     } else if connects_when_above(c) == Some(true) {
-        return RCDirection::down();
+        RCDirection::down()
     } else if connects_when_below(c) == Some(true) {
-        return RCDirection::up();
+        RCDirection::up()
     } else {
         panic!()
     }
@@ -569,11 +566,11 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
         }
         '|' => {
             assert!(dir == RCDirection::down() || dir == RCDirection::up());
-            return Some(dir);
+            Some(dir)
         }
         '-' => {
             assert!(dir == RCDirection::left() || dir == RCDirection::right());
-            return Some(dir);
+            Some(dir)
         }
         'L' => {
             if dir == RCDirection::down() {
@@ -583,7 +580,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else {
                 panic!("L with {dir}");
             }
-            return Some(dir);
+            Some(dir)
         }
         'F' => {
             if dir == RCDirection::up() {
@@ -593,7 +590,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else {
                 panic!("F with {dir}");
             }
-            return Some(dir);
+            Some(dir)
         }
         'J' => {
             if dir == RCDirection::down() {
@@ -603,7 +600,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else {
                 panic!("J with {dir}");
             }
-            return Some(dir);
+            Some(dir)
         }
         '7' => {
             if dir == RCDirection::right() {
@@ -613,7 +610,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else {
                 panic!("7 with {dir}");
             }
-            return Some(dir);
+            Some(dir)
         }
         _ => panic!(),
     }

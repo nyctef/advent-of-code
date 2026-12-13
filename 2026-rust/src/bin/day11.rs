@@ -107,12 +107,12 @@ fn matches_condition(check: i64, cond: char, x: i64) -> bool {
 }
 
 fn apply_backwards(instr: Instr, p: i64) -> i64 {
-    let candidate = if instr.acc == '+' {
+    
+    if instr.acc == '+' {
         p - instr.shift
     } else {
         instr.shift - p
-    };
-    candidate
+    }
 }
 
 fn apply(acc: i64, instr: Instr) -> i64 {
