@@ -28,10 +28,63 @@ fn solve_for(input: &str) -> (usize, usize) {
 
     pretty_print_grid(&grid);
 
-    let patches = find_patches(&grid);
-    for patch in patches {
-        println!("{patch:?}");
+    let areas = find_damaged_areas(&grid);
+
+    let patches = areas
+        .iter()
+        .map(|a| find_local_patch_solutions(&grid, a))
+        .collect_vec();
+
+    let mut next_patch_sets = patches;
+
+    loop {
+        let mut patch_applied = false;
+        let mut valid_patch_sets = vec![];
+
+        for patch_set in next_patch_sets {
+            println!("---");
+            let mut valid_patches = vec![];
+            for patch in patch_set {
+                // println!("--------------- testing patch: ");
+                // print_patch(&patch);
+                let updated_grid = apply_patch(&grid, &patch);
+                // pretty_print_grid(&updated_grid);
+
+                let is_valid = check_validity(&updated_grid, false);
+
+                if is_valid == Some(false) {
+                    // println!("  with patch is invalid");
+                    continue;
+                } else {
+                    // println!(" with patch is still maybe valid");
+                    valid_patches.push(patch);
+                }
+            }
+            valid_patch_sets.push(valid_patches);
+        }
+
+        assert!(valid_patch_sets.iter().all(|vps| vps.len() >= 1));
+
+        next_patch_sets = vec![];
+        for vps in valid_patch_sets {
+            if vps.len() == 1 {
+                println!("applying patch set");
+                patch_applied = true;
+                grid = apply_patch(&grid, &vps[0]);
+            } else {
+                next_patch_sets.push(vps);
+            }
+        }
+
+        if !patch_applied {
+            // no more easy patches, time for search
+            break;
+        }
     }
+
+    println!("===========");
+    println!("after applying patches: ");
+    pretty_print_grid(&grid);
 
     // let mut seen = HashSet::new();
     let mut q = VecDeque::new();
@@ -62,7 +115,7 @@ fn solve_for(input: &str) -> (usize, usize) {
         // println!("after resolving unambig");
         // pretty_print_grid(&n);
 
-        match check_validity(&n) {
+        match check_validity(&n, false) {
             Some(valid) => {
                 if valid {
                     println!("grid valid, completing");
@@ -143,7 +196,133 @@ fn solve_for(input: &str) -> (usize, usize) {
     (part1, part2)
 }
 
-fn find_patches(grid: &CharGrid) -> Vec<Vec<CharGridIndexRC>> {
+fn apply_patch(grid: &CharGrid, patch: &[(CharGridIndexRC, char)]) -> CharGrid {
+    let mut grid = grid.clone();
+    for &(p, c) in patch {
+        grid.set_index_rc(p, c);
+    }
+    grid
+}
+
+fn print_patch(patch: &[(CharGridIndexRC, char)]) {
+    for (p, c) in patch {
+        print!("{c} @ {p} , ");
+    }
+    println!();
+}
+
+fn find_local_patch_solutions(
+    grid: &CharGrid,
+    area_to_patch: &[CharGridIndexRC],
+) -> Vec<Vec<(CharGridIndexRC, char)>> {
+    // let mut seen = HashSet::new();
+    let mut q = VecDeque::new();
+
+    q.push_front(vec![]);
+
+    let mut result: HashSet<_> = HashSet::new();
+
+    let get_c = |pos: CharGridIndexRC, patch: &Vec<(CharGridIndexRC, char)>| {
+        let from_patch = patch
+            .iter()
+            .filter_map(|&(pp, pc)| if pp == pos { Some(pc) } else { None })
+            .next();
+
+        from_patch.unwrap_or(grid.index_opt(pos).unwrap_or('#'))
+    };
+
+    while let Some(n) = q.pop_front() {
+        // first: try to resolve all unambiguous remaining choices
+        // let p2_result = resolve_all(&mut n);
+        // if !p2_result {
+        //     // found a contradiction - backtrack
+        //     continue;
+        // }
+
+        // println!("after resolving unambig");
+        // pretty_print_grid(&n);
+
+        // match check_validity(&n) {
+        //     Some(valid) => {
+        //         if valid {
+        //             println!("grid valid, completing");
+        //             grid = n;
+        //             break;
+        //         } else {
+        //             // println!("grid invalid, stopping");
+        //             // definitely invalid, backtrack
+        //             continue;
+        //         }
+        //     }
+        //     None => {}
+        // }
+
+        if n.len() == area_to_patch.len() {
+            // this is a complete patch
+            result.insert(n);
+            continue;
+        }
+
+        let np = area_to_patch[n.len()];
+
+        // println!("picking {np} as the next char to guess");
+
+        let nleft = np + RCDirection::left();
+        let nright = np + RCDirection::right();
+        let nup = np + RCDirection::up();
+        let ndown = np + RCDirection::down();
+        let cleft = get_c(nleft, &n);
+        let cright = get_c(nright, &n);
+        let cabove = get_c(nup, &n);
+        let cbelow = get_c(ndown, &n);
+
+        let possible_connections = [
+            connects_when_on_left(cleft),
+            connects_when_above(cabove),
+            connects_when_on_right(cright),
+            connects_when_below(cbelow),
+        ];
+
+        'next_c: for next_c in ['|', '-', 'L', 'F', '7', 'J'] {
+            let candidate_connections = [
+                connects_when_on_right(next_c),
+                connects_when_below(next_c),
+                connects_when_on_left(next_c),
+                connects_when_above(next_c),
+            ];
+
+            // println!(
+            //     "    considering if {next_c} is valid here: {possible_connections:?} possible vs {candidate_connections:?} for the char"
+            // );
+
+            for (poss, cand) in possible_connections
+                .iter()
+                .zip(candidate_connections.iter())
+            {
+                if let Some(p) = poss
+                    && let Some(c) = cand
+                    && p != c
+                {
+                    // this probably isn't a valid choice (TODO: needs more thought)
+                    continue 'next_c;
+                }
+            }
+
+            let mut next_patch = n.clone();
+            next_patch.push((np, next_c));
+
+            // println!("resulting grid after guess");
+            // pretty_print_grid(&next_grid);
+            // println!();
+            // println!();
+            q.push_front(next_patch);
+        }
+    }
+
+    result.into_iter().collect_vec()
+}
+
+fn find_damaged_areas(grid: &CharGrid) -> Vec<Vec<CharGridIndexRC>> {
     let mut unspec_points: HashSet<_> = grid
         .enumerate_chars_rc()
         .filter_map(|(p, c)| if c == '.' { Some(p) } else { None })
@@ -154,19 +333,19 @@ fn find_patches(grid: &CharGrid) -> Vec<Vec<CharGridIndexRC>> {
     while !unspec_points.is_empty() {
         let next_start = unspec_points.iter().next().unwrap().clone();
         unspec_points.remove(&next_start);
-        let mut this_patch = vec![];
+        let mut this_area = vec![];
 
         let mut q = VecDeque::new();
         q.push_back(next_start);
 
         while let Some(n) = q.pop_front() {
-            if this_patch.contains(&n) {
+            if this_area.contains(&n) {
                 continue;
             }
 
             unspec_points.remove(&n);
 
-            this_patch.push(n);
+            this_area.push(n);
 
             for (np, nc) in grid.enumerate_4_neighbors(n) {
                 if nc != '.' {
@@ -176,7 +355,7 @@ fn find_patches(grid: &CharGrid) -> Vec<Vec<CharGridIndexRC>> {
                 q.push_back(np);
             }
         }
-        result.push(this_patch);
+        result.push(this_area);
     }
 
     result
@@ -240,7 +419,7 @@ fn resolve_all(grid: &mut CharGrid) -> bool {
 // Some(true) -> valid and complete, success
 // Some(false) -> invalid, backtrack
 // None -> unsure
-fn check_validity(g: &CharGrid) -> Option<bool> {
+fn check_validity(g: &CharGrid, log: bool) -> Option<bool> {
     let unspecified_points = g.enumerate_chars_rc().filter(|&(_, c)| c == '.').count();
 
     let mut points_to_check: HashSet<_> = g
@@ -250,7 +429,9 @@ fn check_validity(g: &CharGrid) -> Option<bool> {
 
     let mut loops_found = 0;
     let mut paths_checked = 0;
+    let mut has_invalid_loop = false;
     'to_check: while !points_to_check.is_empty() {
+        let mut this_loop_contains_00 = false;
         let next_start = points_to_check.iter().next().unwrap().clone();
         points_to_check.remove(&next_start);
         let c = g[next_start];
@@ -261,13 +442,21 @@ fn check_validity(g: &CharGrid) -> Option<bool> {
         paths_checked += 1;
 
         loop {
+            if pos == CharGridIndexRC::zero() {
+                this_loop_contains_00 = true;
+            }
+
             pos = pos + dir;
 
             points_to_check.remove(&pos);
 
             if pos == next_start {
-                // found a loop
                 loops_found += 1;
+                if !this_loop_contains_00 {
+                    has_invalid_loop = true;
+                    break 'to_check;
+                }
+                // otherwise found a loop
                 continue 'to_check;
             }
 
@@ -284,11 +473,15 @@ fn check_validity(g: &CharGrid) -> Option<bool> {
         }
     }
 
-    // println!(
-    //     "validity check: paths={paths_checked} loops={loops_found} unspec={unspecified_points}"
-    // );
+    if log {
+        println!(
+            "validity check: paths={paths_checked} loops={loops_found} unspec={unspecified_points} has_invalid_loop={has_invalid_loop}"
+        );
+    }
 
-    if paths_checked == 1 && loops_found == 1 && unspecified_points == 0 {
+    if has_invalid_loop {
+        Some(false)
+    } else if paths_checked == 1 && loops_found == 1 && unspecified_points == 0 {
         Some(true)
     } else if loops_found > 1 {
         Some(false)
