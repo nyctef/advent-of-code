@@ -71,6 +71,8 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     let part1 = item;
 
+    // let mut max_ranges = vec![];
+
     let mut part2 = HashSet::new();
     part2.insert(2026);
     for &instr in instrs.iter().rev() {
