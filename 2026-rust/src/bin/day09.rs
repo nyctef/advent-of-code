@@ -28,17 +28,28 @@ fn solve_for(input: &str) -> (usize, usize) {
 
     pretty_print_grid(&grid);
 
-    let mut seen = HashSet::new();
+    let patches = find_patches(&grid);
+    for patch in patches {
+        println!("{patch:?}");
+    }
+
+    // let mut seen = HashSet::new();
     let mut q = VecDeque::new();
+    let mut log_count = 0;
+
     q.push_front(grid.clone());
 
     while let Some(mut n) = q.pop_front() {
-        if !seen.insert(n.clone()) {
-            continue;
+        log_count += 1;
+        if log_count % 10_000 == 0 {
+            println!("len = {}", q.len());
         }
+        // if !seen.insert(n.clone()) {
+        //     continue;
+        // }
 
-        println!("next grid:");
-        pretty_print_grid(&n);
+        // println!("next grid:");
+        // pretty_print_grid(&n);
 
         // first: try to resolve all unambiguous remaining choices
 
@@ -48,8 +59,8 @@ fn solve_for(input: &str) -> (usize, usize) {
             continue;
         }
 
-        println!("after resolving unambig");
-        pretty_print_grid(&n);
+        // println!("after resolving unambig");
+        // pretty_print_grid(&n);
 
         match check_validity(&n) {
             Some(valid) => {
@@ -58,7 +69,7 @@ fn solve_for(input: &str) -> (usize, usize) {
                     grid = n;
                     break;
                 } else {
-                    println!("grid invalid, stopping");
+                    // println!("grid invalid, stopping");
                     // definitely invalid, backtrack
                     continue;
                 }
@@ -72,16 +83,16 @@ fn solve_for(input: &str) -> (usize, usize) {
             .next()
             .unwrap();
 
-        println!("picking {np} as the next char to guess");
+        // println!("picking {np} as the next char to guess");
 
         let nleft = np + RCDirection::left();
         let nright = np + RCDirection::right();
         let nup = np + RCDirection::up();
         let ndown = np + RCDirection::down();
-        let cleft = grid.index_opt(nleft).unwrap_or('#');
-        let cright = grid.index_opt(nright).unwrap_or('#');
-        let cabove = grid.index_opt(nup).unwrap_or('#');
-        let cbelow = grid.index_opt(ndown).unwrap_or('#');
+        let cleft = n.index_opt(nleft).unwrap_or('#');
+        let cright = n.index_opt(nright).unwrap_or('#');
+        let cabove = n.index_opt(nup).unwrap_or('#');
+        let cbelow = n.index_opt(ndown).unwrap_or('#');
 
         let possible_connections = [
             connects_when_on_left(cleft),
@@ -98,9 +109,9 @@ fn solve_for(input: &str) -> (usize, usize) {
                 connects_when_above(next_c),
             ];
 
-            println!(
-                "    considering if {next_c} is valid here: {possible_connections:?} possible vs {candidate_connections:?} for the char"
-            );
+            // println!(
+            //     "    considering if {next_c} is valid here: {possible_connections:?} possible vs {candidate_connections:?} for the char"
+            // );
 
             for (poss, cand) in possible_connections
                 .iter()
@@ -117,6 +128,11 @@ fn solve_for(input: &str) -> (usize, usize) {
 
             let mut next_grid = n.clone();
             next_grid.set_index_rc(np, next_c);
+
+            // println!("resulting grid after guess");
+            // pretty_print_grid(&next_grid);
+            // println!();
+            // println!();
             q.push_front(next_grid);
         }
     }
@@ -125,6 +141,45 @@ fn solve_for(input: &str) -> (usize, usize) {
 
     let part2 = score_grid(&grid);
     (part1, part2)
+}
+
+fn find_patches(grid: &CharGrid) -> Vec<Vec<CharGridIndexRC>> {
+    let mut unspec_points: HashSet<_> = grid
+        .enumerate_chars_rc()
+        .filter_map(|(p, c)| if c == '.' { Some(p) } else { None })
+        .collect();
+
+    let mut result = vec![];
+
+    while !unspec_points.is_empty() {
+        let next_start = unspec_points.iter().next().unwrap().clone();
+        unspec_points.remove(&next_start);
+        let mut this_patch = vec![];
+
+        let mut q = VecDeque::new();
+        q.push_back(next_start);
+
+        while let Some(n) = q.pop_front() {
+            if this_patch.contains(&n) {
+                continue;
+            }
+
+            unspec_points.remove(&n);
+
+            this_patch.push(n);
+
+            for (np, nc) in grid.enumerate_4_neighbors(n) {
+                if nc != '.' {
+                    continue;
+                }
+
+                q.push_back(np);
+            }
+        }
+        result.push(this_patch);
+    }
+
+    result
 }
 
 fn resolve_all(grid: &mut CharGrid) -> bool {
@@ -229,9 +284,9 @@ fn check_validity(g: &CharGrid) -> Option<bool> {
         }
     }
 
-    println!(
-        "validity check: paths={paths_checked} loops={loops_found} unspec={unspecified_points}"
-    );
+    // println!(
+    //     "validity check: paths={paths_checked} loops={loops_found} unspec={unspecified_points}"
+    // );
 
     if paths_checked == 1 && loops_found == 1 && unspecified_points == 0 {
         Some(true)
