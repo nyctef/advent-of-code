@@ -70,7 +70,10 @@ fn solve_for(input: &str) -> (i64, u64) {
     part2.insert(2026);
     for &instr in instrs.iter().rev() {
         if instr.check.is_none() && instr.condition.is_none() {
-            part2 = part2.into_iter().map(|p| apply(p, instr)).collect();
+            part2 = part2
+                .into_iter()
+                .map(|p| apply_backwards(instr, p))
+                .collect();
         } else {
             let check = instr.check.unwrap();
             let cond = instr.condition.unwrap();
@@ -78,11 +81,7 @@ fn solve_for(input: &str) -> (i64, u64) {
             part2 = part2
                 .into_iter()
                 .flat_map(|p| {
-                    let candidate = if instr.acc == '+' {
-                        p - instr.shift
-                    } else {
-                        -instr.shift - p
-                    };
+                    let candidate = apply_backwards(instr, p);
                     // dbg!(instr, p, candidate);
                     if cond == '<' && candidate < check || cond == '>' && candidate > check {
                         vec![p, candidate]
@@ -94,7 +93,18 @@ fn solve_for(input: &str) -> (i64, u64) {
         }
     }
 
+    println!("{:?}", part2);
+
     (part1, part2.len() as u64)
+}
+
+fn apply_backwards(instr: Instr, p: i64) -> i64 {
+    let candidate = if instr.acc == '+' {
+        p - instr.shift
+    } else {
+        instr.shift - p
+    };
+    candidate
 }
 
 fn apply(acc: i64, instr: Instr) -> i64 {
@@ -169,31 +179,63 @@ acc = acc + -1 if acc > 2028
 #[test]
 fn test5() {
     let input = r###"
-acc = 1 - acc
+acc = 0 - acc
 "###;
     let (_, part2) = solve_for(input);
 
-    // only -2027
+    // only -2026
     assert_eq!(part2, 1);
 }
 
 #[test]
 fn test6() {
     let input = r###"
-acc = 1 - acc if acc < -2026
+acc = 0 - acc if acc < -2026
 "###;
     let (_, part2) = solve_for(input);
 
-    // 2025, 2026
-    assert_eq!(part2, 2);
+    // acc would have to be -2027 or lower so can't negate
+    assert_eq!(part2, 1);
 }
 
 #[test]
 fn test7() {
     let input = r###"
-acc = 1 - acc if acc < -2027
+acc = 0 - acc if acc < -2025
+"###;
+    let (_, part2) = solve_for(input);
+
+    assert_eq!(part2, 2);
+}
+
+#[test]
+fn test5b() {
+    let input = r###"
+acc = 2026 - acc
+"###;
+    let (_, part2) = solve_for(input);
+
+    // only 0
+    assert_eq!(part2, 1);
+}
+
+#[test]
+fn test6b() {
+    let input = r###"
+acc = 2026 - acc if acc > 1
 "###;
     let (_, part2) = solve_for(input);
 
     assert_eq!(part2, 1);
+}
+
+#[test]
+fn test7b() {
+    let input = r###"
+acc = 2026 - acc if acc < 1
+"###;
+    let (_, part2) = solve_for(input);
+
+    // 0 and 2026
+    assert_eq!(part2, 2);
 }
