@@ -53,7 +53,7 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     let mut item = 2026;
     for &instr in &instrs {
-        println!("{item} => {instr:?}");
+        // println!("{item} => {instr:?}");
         if let Some(cond) = instr.condition
             && let Some(check) = instr.check
             && (cond == '<' && item >= check || cond == '>' && item <= check)
@@ -82,20 +82,28 @@ fn solve_for(input: &str) -> (i64, u64) {
                 .into_iter()
                 .flat_map(|p| {
                     let candidate = apply_backwards(instr, p);
-                    // dbg!(instr, p, candidate);
-                    if cond == '<' && candidate < check || cond == '>' && candidate > check {
-                        vec![p, candidate]
-                    } else {
-                        vec![p]
+                    println!("i={instr:?} p={p}, cand={candidate}");
+                    let mut next = vec![];
+                    if matches_condition(check, cond, candidate) {
+                        next.push(candidate);
                     }
+                    if !matches_condition(check, cond, p) {
+                        // p only survives if it doesn't make the check
+                        next.push(p);
+                    }
+                    next
                 })
                 .collect();
         }
     }
 
-    println!("{:?}", part2);
+    println!("{:?}", part2.iter().sorted().collect_vec());
 
     (part1, part2.len() as u64)
+}
+
+fn matches_condition(check: i64, cond: char, x: i64) -> bool {
+    cond == '<' && x < check || cond == '>' && x > check
 }
 
 fn apply_backwards(instr: Instr, p: i64) -> i64 {
@@ -226,7 +234,8 @@ acc = 2026 - acc if acc > 1
 "###;
     let (_, part2) = solve_for(input);
 
-    assert_eq!(part2, 1);
+    // 0 doesn't work because it fails the condition, and 2026 doesn't work because it does hit the condition
+    assert_eq!(part2, 0);
 }
 
 #[test]
