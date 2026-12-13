@@ -82,7 +82,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                 .into_iter()
                 .flat_map(|p| {
                     let candidate = apply_backwards(instr, p);
-                    println!("i={instr:?} p={p}, cand={candidate}");
+                    // println!("i={instr:?} p={p}, cand={candidate}");
                     let mut next = vec![];
                     if matches_condition(check, cond, candidate) {
                         next.push(candidate);
@@ -97,7 +97,7 @@ fn solve_for(input: &str) -> (i64, u64) {
         }
     }
 
-    println!("{:?}", part2.iter().sorted().collect_vec());
+    // println!("{:?}", part2.iter().sorted().collect_vec());
 
     (part1, part2.len() as u64)
 }

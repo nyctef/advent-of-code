@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use aoc_2026::util::*;
 use color_eyre::eyre::Result;
@@ -18,7 +18,105 @@ pub fn main() -> Result<()> {
 fn solve_for(input: &str) -> (usize, usize) {
     let mut grid = CharGrid::from_string(input);
 
-    // maybe hashset instead?
+    let p1_result = resolve_all(&mut grid);
+    assert!(
+        p1_result,
+        "we don't make any guesses, so part 1 should never run into a contradiction"
+    );
+
+    let part1 = score_grid(&grid);
+
+    pretty_print_grid(&grid);
+
+    let mut pos = CharGridIndexRC::zero();
+    let mut dir = RCDirection::left();
+
+    let mut seen = HashSet::new();
+    let mut q = VecDeque::new();
+    q.push_front(grid.clone());
+
+    while let Some(mut n) = q.pop_front() {
+        if !seen.insert(n.clone()) {
+            continue;
+        }
+
+        // first: try to resolve all unambiguous remaining choices
+
+        let p2_result = resolve_all(&mut n);
+        if !p2_result {
+            // found a contradiction - backtrack
+            continue;
+        }
+
+        match check_validity(&n) {
+            Some(valid) => {
+                if valid {
+                    grid = n;
+                    break;
+                } else {
+                    // definitely invalid, backtrack
+                    continue;
+                }
+            }
+            None => {}
+        }
+
+        let np = n
+            .enumerate_chars_rc()
+            .filter_map(|(p, c)| if c == '.' { Some(p) } else { None })
+            .next()
+            .unwrap();
+
+        let nleft = np + RCDirection::left();
+        let nright = np + RCDirection::right();
+        let nup = np + RCDirection::up();
+        let ndown = np + RCDirection::down();
+        let cleft = grid.index_opt(nleft).unwrap_or('#');
+        let cright = grid.index_opt(nright).unwrap_or('#');
+        let cabove = grid.index_opt(nup).unwrap_or('#');
+        let cbelow = grid.index_opt(ndown).unwrap_or('#');
+
+        let possible_connections = [
+            connects_when_on_left(cleft),
+            connects_when_above(cabove),
+            connects_when_on_right(cright),
+            connects_when_below(cbelow),
+        ];
+
+        'next_c: for next_c in ['|', '-', 'L', 'F', '7', 'J'] {
+            let candidate_connections = [
+                connects_when_on_right(next_c),
+                connects_when_below(next_c),
+                connects_when_on_left(next_c),
+                connects_when_above(next_c),
+            ];
+
+            for (poss, cand) in possible_connections
+                .iter()
+                .zip(candidate_connections.iter())
+            {
+                if let Some(p) = poss
+                    && let Some(c) = cand
+                    && p != c
+                {
+                    // this probably isn't a valid choice (TODO: needs more thought)
+                    continue 'next_c;
+                }
+            }
+
+            let mut next_grid = n.clone();
+            next_grid.set_index_rc(np, next_c);
+            q.push_front(next_grid);
+        }
+    }
+
+    pretty_print_grid(&grid);
+
+    let part2 = score_grid(&grid);
+    (part1, part2)
+}
+
+fn resolve_all(grid: &mut CharGrid) -> bool {
     let mut dirty: VecDeque<CharGridIndexRC> = grid.enumerate_chars_rc().map(|(p, _)| p).collect();
 
     while let Some(n) = dirty.pop_front() {
@@ -51,7 +149,13 @@ fn solve_for(input: &str) -> (usize, usize) {
         //     "n={n} c={c} nl={nleft} nr={nright} nu={nup} nd={ndown} cl={cleft} cr={cright} cu={cabove} cd={cbelow} pc={possible_connections:?}"
         // );
 
-        let resolved = resolve(possible_connections).expect("part 1 is unambiguous");
+        let resolved = match resolve(possible_connections) {
+            Ok(r) => r,
+            Err(err) => {
+                // found a contradiction
+                return false;
+            }
+        };
 
         if let Some(r) = resolved {
             // grid[n] = r; // TODO: implement IndexMut?
@@ -64,133 +168,190 @@ fn solve_for(input: &str) -> (usize, usize) {
         }
     }
 
-    let part1 = score_grid(&grid);
+    return true;
+}
 
-    pretty_print_grid(&grid);
+// Some(true) -> valid and complete, success
+// Some(false) -> invalid, backtrack
+// None -> unsure
+fn check_validity(g: &CharGrid) -> Option<bool> {
+    let unspecified_points = g.enumerate_chars_rc().filter(|&(_, c)| c == '.').count();
 
-    let mut pos = CharGridIndexRC::zero();
-    let mut dir = RCDirection::left();
+    let mut points_to_check: HashSet<_> = g
+        .enumerate_chars_rc()
+        .filter_map(|(p, c)| if c != '.' && c != '#' { Some(p) } else { None })
+        .collect();
 
-    'next: while pos != CharGridIndexRC::new(0, 1) {
-        let c = grid[pos];
-        // println!();
-        // println!("pos={pos} dir={dir} c={c}");
+    let mut loops_found = 0;
+    let mut paths_checked = 0;
+    'to_check: while !points_to_check.is_empty() {
+        let next_start = points_to_check.iter().next().unwrap().clone();
+        points_to_check.remove(&next_start);
+        let c = g[next_start];
 
-        // pretty_print_grid(&grid);
-        match c {
-            '.' => {
-                // prefer turning right to fill space and avoid the path crossing itself
-                let prev_dir = dir;
-                let prev_pos = pos;
-                // println!("to_right={to_right} right_c={right_c} right_open={right_open}");
+        let mut dir = pick_a_direction(c);
+        let mut pos = next_start;
 
-                let to_right = dir.clockwise();
-                let ahead = dir;
-                let to_left = dir.counterclockwise();
+        paths_checked += 1;
 
-                let choices = [to_right, ahead, to_left];
-                let sorted = choices
-                    .into_iter()
-                    .map(|dir| (dir, pos + dir))
-                    .sorted_by(|(_, a_pos), (_, b_pos)| {
-                        Ord::cmp(&(a_pos.col, a_pos.row), &(b_pos.col, b_pos.row))
-                    })
-                    .collect_vec();
+        loop {
+            pos = pos + dir;
 
-                for &(next_dir, next_pos) in &sorted {
-                    if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
-                        .unwrap_or(false)
-                    {
-                        // if we're forced to go that way, then
-                        dir = next_dir;
-                        pos = next_pos;
-                        grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
-                        continue 'next;
-                    }
+            if pos == next_start {
+                // found a loop
+                loops_found += 1;
+                continue 'to_check;
+            }
+
+            let c = g[pos];
+
+            let next_dir = follow_path(c, dir);
+            match next_dir {
+                Some(d) => dir = d,
+                None => {
+                    // ran out of path without finding a loop
+                    continue 'to_check;
                 }
-
-                for &(next_dir, next_pos) in &sorted {
-                    if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
-                        .unwrap_or(true)
-                    {
-                        // otherwise try to stay left (?) (because of sorted)
-                        dir = next_dir;
-                        pos = next_pos;
-                        grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
-                        continue 'next;
-                    }
-                }
-                // if could_connect_from_dir(grid.index_opt(pos + to_right).unwrap_or('#'), to_right) {
-                //     dir = to_right;
-                //     pos = pos + to_right;
-                // } else if could_connect_from_dir(grid.index_opt(pos + ahead).unwrap_or('#'), ahead)
-                // {
-                //     dir = ahead;
-                //     pos = pos + ahead;
-                // } else if could_connect_from_dir(
-                //     grid.index_opt(pos + to_left).unwrap_or('#'),
-                //     to_left,
-                // ) {
-                //     dir = to_left;
-                //     pos = pos + to_left;
-                // }
             }
-            '|' => {
-                assert!(dir == RCDirection::down() || dir == RCDirection::up());
-                pos = pos + dir;
-            }
-            '-' => {
-                assert!(dir == RCDirection::left() || dir == RCDirection::right());
-                pos = pos + dir;
-            }
-            'L' => {
-                if dir == RCDirection::down() {
-                    dir = RCDirection::right();
-                } else if dir == RCDirection::left() {
-                    dir = RCDirection::up();
-                } else {
-                    panic!();
-                }
-                pos = pos + dir;
-            }
-            'F' => {
-                if dir == RCDirection::up() {
-                    dir = RCDirection::right();
-                } else if dir == RCDirection::left() {
-                    dir = RCDirection::down();
-                } else {
-                    panic!("F at {pos} with {dir}");
-                }
-                pos = pos + dir;
-            }
-            'J' => {
-                if dir == RCDirection::down() {
-                    dir = RCDirection::left();
-                } else if dir == RCDirection::right() {
-                    dir = RCDirection::up();
-                } else {
-                    panic!();
-                }
-                pos = pos + dir;
-            }
-            '7' => {
-                if dir == RCDirection::right() {
-                    dir = RCDirection::down();
-                } else if dir == RCDirection::up() {
-                    dir = RCDirection::left();
-                } else {
-                    panic!();
-                }
-                pos = pos + dir;
-            }
-            _ => panic!(),
         }
     }
 
-    pretty_print_grid(&grid);
+    if paths_checked == 1 && loops_found == 1 && unspecified_points == 0 {
+        Some(true)
+    } else if loops_found > 1 {
+        Some(false)
+    } else {
+        None
+    }
+}
 
-    let part2 = score_grid(&grid);
-    (part1, part2)
+fn pick_a_direction(c: char) -> RCDirection {
+    if connects_when_on_left(c) == Some(true) {
+        return RCDirection::right();
+    } else if connects_when_on_right(c) == Some(true) {
+        return RCDirection::left();
+    } else if connects_when_above(c) == Some(true) {
+        return RCDirection::down();
+    } else if connects_when_below(c) == Some(true) {
+        return RCDirection::up();
+    } else {
+        panic!()
+    }
+}
+
+fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
+    match c {
+        '.' => {
+            /*
+            // prefer turning right to fill space and avoid the path crossing itself
+            let prev_dir = dir;
+            let prev_pos = pos;
+            // println!("to_right={to_right} right_c={right_c} right_open={right_open}");
+
+            let to_right = dir.clockwise();
+            let ahead = dir;
+            let to_left = dir.counterclockwise();
+
+            let choices = [to_right, ahead, to_left];
+            let sorted = choices
+                .into_iter()
+                .map(|dir| (dir, pos + dir))
+                .sorted_by(|(_, a_pos), (_, b_pos)| {
+                    Ord::cmp(&(a_pos.col, a_pos.row), &(b_pos.col, b_pos.row))
+                })
+                .collect_vec();
+
+            for &(next_dir, next_pos) in &sorted {
+                if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
+                    .unwrap_or(false)
+                {
+                    // if we're forced to go that way, then
+                    dir = next_dir;
+                    pos = next_pos;
+                    grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
+                    continue 'next;
+                }
+            }
+
+            for &(next_dir, next_pos) in &sorted {
+                if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
+                    .unwrap_or(true)
+                {
+                    // otherwise try to stay left (?) (because of sorted)
+                    dir = next_dir;
+                    pos = next_pos;
+                    grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
+                    continue 'next;
+                }
+            }
+            // if could_connect_from_dir(grid.index_opt(pos + to_right).unwrap_or('#'), to_right) {
+            //     dir = to_right;
+            //     pos = pos + to_right;
+            // } else if could_connect_from_dir(grid.index_opt(pos + ahead).unwrap_or('#'), ahead)
+            // {
+            //     dir = ahead;
+            //     pos = pos + ahead;
+            // } else if could_connect_from_dir(
+            //     grid.index_opt(pos + to_left).unwrap_or('#'),
+            //     to_left,
+            // ) {
+            //     dir = to_left;
+            //     pos = pos + to_left;
+            // }
+
+            */
+            None
+        }
+        '|' => {
+            assert!(dir == RCDirection::down() || dir == RCDirection::up());
+            return Some(dir);
+        }
+        '-' => {
+            assert!(dir == RCDirection::left() || dir == RCDirection::right());
+            return Some(dir);
+        }
+        'L' => {
+            if dir == RCDirection::down() {
+                dir = RCDirection::right();
+            } else if dir == RCDirection::left() {
+                dir = RCDirection::up();
+            } else {
+                panic!();
+            }
+            return Some(dir);
+        }
+        'F' => {
+            if dir == RCDirection::up() {
+                dir = RCDirection::right();
+            } else if dir == RCDirection::left() {
+                dir = RCDirection::down();
+            } else {
+                panic!("F with {dir}");
+            }
+            return Some(dir);
+        }
+        'J' => {
+            if dir == RCDirection::down() {
+                dir = RCDirection::left();
+            } else if dir == RCDirection::right() {
+                dir = RCDirection::up();
+            } else {
+                panic!();
+            }
+            return Some(dir);
+        }
+        '7' => {
+            if dir == RCDirection::right() {
+                dir = RCDirection::down();
+            } else if dir == RCDirection::up() {
+                dir = RCDirection::left();
+            } else {
+                panic!();
+            }
+            return Some(dir);
+        }
+        _ => panic!(),
+    }
 }
 
 fn get_char(prev_dir: RCDirection, dir: RCDirection) -> char {
