@@ -75,9 +75,28 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     // start at the end with 2026 and shift about the range as appropriate
 
+    let mut clipping_range = Range::single(2026);
+
+    for (i, instr) in instrs.iter().enumerate().rev() {
+        if instr.check.is_none() && instr.condition.is_none() {
+            clipping_range = apply_backwards_to_range(clipping_range, instr);
+        } else {
+            let candidate = apply_backwards_to_range(clipping_range, instr);
+            clipping_range = clipping_range.union_to_one(&candidate);
+        }
+        // println!("setting range at {i} to {clipping_range:?}");
+        max_ranges[i] = clipping_range;
+    }
+
+    for (i, range) in max_ranges.iter().enumerate() {
+        println!("{i}: {range:?}");
+    }
+
+    todo!();
+
     let mut part2 = HashSet::new();
     part2.insert(2026);
-    for &instr in instrs.iter().rev() {
+    for (i, &instr) in instrs.iter().enumerate().rev() {
         if instr.check.is_none() && instr.condition.is_none() {
             part2 = part2
                 .into_iter()
@@ -107,12 +126,21 @@ fn solve_for(input: &str) -> (i64, u64) {
 
         println!("---");
         println!("{instr:?}");
+        println!("{:?}", max_ranges[i]);
         println!("{:?}", part2.iter().sorted().collect_vec());
     }
 
     //
 
     (part1, part2.len() as u64)
+}
+
+fn apply_backwards_to_range(clipping_range: Range, instr: &Instr) -> Range {
+    if instr.acc == '+' {
+        clipping_range.shift(-instr.shift)
+    } else {
+        clipping_range.mul(-1).shift(instr.shift)
+    }
 }
 
 fn matches_condition(check: i64, cond: char, x: i64) -> bool {

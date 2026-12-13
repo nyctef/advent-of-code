@@ -67,10 +67,14 @@ impl Range {
 
     pub fn mul(&self, factor: i64) -> Range {
         if factor < 0 {
-            Self::new(dbg!(self.max * factor + 1), dbg!(self.min * factor + 1))
+            Self::new(self.max * factor + 1, self.min * factor + 1)
         } else {
             Self::new(self.min * factor, self.max * factor)
         }
+    }
+
+    pub fn union_to_one(&self, other: &Range) -> Range {
+        Self::new(self.min.min(other.min), self.max.max(other.max))
     }
 }
 
@@ -105,4 +109,12 @@ fn test_transforms() {
 
     assert_eq!(Range::new(0, 3).mul(3), Range::new(0, 9));
     assert_eq!(Range::new(1, 3).mul(3), Range::new(3, 9));
+}
+
+#[test]
+fn test_union() {
+    assert_eq!(
+        Range::new(0, 3).union_to_one(&Range::new(6, 10)),
+        Range::new(0, 10)
+    );
 }
