@@ -28,9 +28,6 @@ fn solve_for(input: &str) -> (usize, usize) {
 
     pretty_print_grid(&grid);
 
-    let mut pos = CharGridIndexRC::zero();
-    let mut dir = RCDirection::left();
-
     let mut seen = HashSet::new();
     let mut q = VecDeque::new();
     q.push_front(grid.clone());
@@ -40,6 +37,9 @@ fn solve_for(input: &str) -> (usize, usize) {
             continue;
         }
 
+        println!("next grid:");
+        pretty_print_grid(&n);
+
         // first: try to resolve all unambiguous remaining choices
 
         let p2_result = resolve_all(&mut n);
@@ -48,12 +48,17 @@ fn solve_for(input: &str) -> (usize, usize) {
             continue;
         }
 
+        println!("after resolving unambig");
+        pretty_print_grid(&n);
+
         match check_validity(&n) {
             Some(valid) => {
                 if valid {
+                    println!("grid valid, completing");
                     grid = n;
                     break;
                 } else {
+                    println!("grid invalid, stopping");
                     // definitely invalid, backtrack
                     continue;
                 }
@@ -66,6 +71,8 @@ fn solve_for(input: &str) -> (usize, usize) {
             .filter_map(|(p, c)| if c == '.' { Some(p) } else { None })
             .next()
             .unwrap();
+
+        println!("picking {np} as the next char to guess");
 
         let nleft = np + RCDirection::left();
         let nright = np + RCDirection::right();
@@ -90,6 +97,10 @@ fn solve_for(input: &str) -> (usize, usize) {
                 connects_when_on_left(next_c),
                 connects_when_above(next_c),
             ];
+
+            println!(
+                "    considering if {next_c} is valid here: {possible_connections:?} possible vs {candidate_connections:?} for the char"
+            );
 
             for (poss, cand) in possible_connections
                 .iter()
@@ -197,6 +208,8 @@ fn check_validity(g: &CharGrid) -> Option<bool> {
         loop {
             pos = pos + dir;
 
+            points_to_check.remove(&pos);
+
             if pos == next_start {
                 // found a loop
                 loops_found += 1;
@@ -215,6 +228,10 @@ fn check_validity(g: &CharGrid) -> Option<bool> {
             }
         }
     }
+
+    println!(
+        "validity check: paths={paths_checked} loops={loops_found} unspec={unspecified_points}"
+    );
 
     if paths_checked == 1 && loops_found == 1 && unspecified_points == 0 {
         Some(true)
@@ -316,7 +333,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else if dir == RCDirection::left() {
                 dir = RCDirection::up();
             } else {
-                panic!();
+                panic!("L with {dir}");
             }
             return Some(dir);
         }
@@ -336,7 +353,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else if dir == RCDirection::right() {
                 dir = RCDirection::up();
             } else {
-                panic!();
+                panic!("J with {dir}");
             }
             return Some(dir);
         }
@@ -346,7 +363,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
             } else if dir == RCDirection::up() {
                 dir = RCDirection::left();
             } else {
-                panic!();
+                panic!("7 with {dir}");
             }
             return Some(dir);
         }
