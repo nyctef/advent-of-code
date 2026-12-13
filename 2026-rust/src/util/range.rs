@@ -103,6 +103,11 @@ impl Range {
         x >= self.min && x < self.max
     }
 
+    /// if `other` is a subset of `self`
+    pub fn contains_range(&self, other: &Range) -> bool {
+        other.min >= self.min && other.max <= self.max
+    }
+
     pub fn split_to_right_at(&self, x: i64) -> (Option<Range>, Option<Range>) {
         if x >= self.max {
             (Some(*self), None)
@@ -122,23 +127,52 @@ impl Range {
             (r1, r2) = (r2, r1)
         }
 
-        let (mut med, high) = r2.split_to_right_at(r1.max);
-        let (low, mut med2) = r1.split_to_right_at(r2.min);
-
-        // normalize empty ranges to None
-        // TODO: should probably do this for low and high as well
-        if med.is_some_and(|m| m.is_empty()) {
-            med = None;
-        }
-        if med2.is_some_and(|m| m.is_empty()) {
-            med2 = None;
+        // not overlapping
+        if r2.min >= r1.max {
+            return (Some(r1), None, Some(r2));
         }
 
-        if med != med2 {
-            eprintln!("overlapping {r1:?} with {r2:?}");
-            eprintln!("got: low {low:?} med {med:?} med2 {med2:?} high {high:?}");
-            panic!("{med:?} == {med2:?}")
-        }
+        let far_min = r1.min.min(r2.min);
+        let near_min = r1.min.max(r2.min);
+
+        let low = if near_min > far_min {
+            Some(Range::new(far_min, near_min))
+        } else {
+            None
+        };
+
+        let far_max = r1.max.max(r2.max);
+        let near_max = r1.max.min(r2.max);
+
+        let high = if far_max > near_max {
+            Some(Range::new(near_max, far_max))
+        } else {
+            None
+        };
+
+        let med = if near_max > near_min {
+            Some(Range::new(near_min, near_max))
+        } else {
+            None
+        };
+
+        // let (mut med, high) = r2.split_to_right_at(r1.max);
+        // let (low, mut med2) = r1.split_to_right_at(r2.min);
+
+        // // normalize empty ranges to None
+        // // TODO: should probably do this for low and high as well
+        // if med.is_some_and(|m| m.is_empty()) {
+        //     med = None;
+        // }
+        // if med2.is_some_and(|m| m.is_empty()) {
+        //     med2 = None;
+        // }
+
+        // if med != med2 {
+        //     eprintln!("overlapping {r1:?} with {r2:?}");
+        //     eprintln!("got: low {low:?} med {med:?} med2 {med2:?} high {high:?}");
+        //     panic!("{med:?} == {med2:?}")
+        // }
 
         (low, med, high)
     }
@@ -202,6 +236,10 @@ fn test_contains() {
     assert_eq!(Range::new(0, 2).contains(0), true);
     assert_eq!(Range::new(0, 2).contains(1), true);
     assert_eq!(Range::new(0, 2).contains(2), false);
+
+    assert_eq!(Range::new(0, 2).contains_range(&Range::new(0, 2)), true);
+    assert_eq!(Range::new(0, 2).contains_range(&Range::new(0, 3)), false);
+    assert_eq!(Range::new(0, 2).contains_range(&Range::new(0, 1)), true);
 }
 
 #[test]
@@ -256,5 +294,15 @@ fn test_overlap_and_tails() {
     assert_eq!(
         Range::overlap_and_tails(Range::new(0, 10), Range::new(10, 15)),
         (Some(Range::new(0, 10)), None, Some(Range::new(10, 15)))
+    );
+
+    // one is contained in the other
+    assert_eq!(
+        Range::overlap_and_tails(Range::new(0, 10), Range::new(4, 5)),
+        (
+            Some(Range::new(0, 4)),
+            Some(Range::new(4, 5)),
+            Some(Range::new(5, 10))
+        )
     );
 }

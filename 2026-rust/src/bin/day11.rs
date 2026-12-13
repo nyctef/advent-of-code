@@ -191,7 +191,9 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     */
 
-    (part1, 1234)
+    let part2 = final_ranges.iter().map(|(c, _)| c).sum();
+
+    (part1, part2)
 }
 
 fn apply_backwards_to_range(clipping_range: Range, instr: &Instr) -> Range {
