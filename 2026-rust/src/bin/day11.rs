@@ -192,7 +192,11 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     */
 
-    let part2 = final_ranges.iter().map(|(c, _)| c).sum();
+    let part2 = final_ranges
+        .iter()
+        .filter(|(_, r)| *r == Range::single(2026))
+        .map(|(c, _)| c)
+        .sum();
 
     (part1, part2)
 }
