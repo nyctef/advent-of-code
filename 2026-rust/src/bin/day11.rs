@@ -96,11 +96,19 @@ fn solve_for(input: &str) -> (i64, u64) {
 
     let mut final_ranges = vec![(1, Range::full())];
     for (i, &instr) in instrs.iter().enumerate() {
+        println!("---------");
+        println!("instr {i}: {instr:?}");
+
+        final_ranges = final_ranges
+            .iter()
+            .map(|(c, r)| (*c, dbg!(r.clip_with(max_ranges[i]))))
+            .collect_vec();
+
         if instr.check.is_none() && instr.condition.is_none() {
             // just shift all ranges
             final_ranges = final_ranges
                 .into_iter()
-                .map(|(c, r)| (c, apply_backwards_to_range(r, &instr)))
+                .map(|(c, r)| (c, apply_to_range(r, &instr)))
                 .collect_vec()
         } else {
             final_ranges = final_ranges
@@ -114,7 +122,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                         (r, m)
                     };
 
-                    let matching = matching.map(|m| apply_backwards_to_range(m, &instr));
+                    let matching = matching.map(|m| apply_to_range(m, &instr));
 
                     if remainder.is_none() {
                         return vec![(c, matching.unwrap())];
@@ -135,11 +143,10 @@ fn solve_for(input: &str) -> (i64, u64) {
                         })
                         .collect_vec()
                 })
-                .map(|(c, r)| (c, r.clip_with(max_ranges[i])))
                 .collect_vec();
         }
 
-        println!("after {instr:?} : {final_ranges:?}");
+        println!("after : {final_ranges:?}");
     }
 
     /*
@@ -190,6 +197,14 @@ fn solve_for(input: &str) -> (i64, u64) {
 fn apply_backwards_to_range(clipping_range: Range, instr: &Instr) -> Range {
     if instr.acc == '+' {
         clipping_range.shift(-instr.shift)
+    } else {
+        clipping_range.mul(-1).shift(instr.shift)
+    }
+}
+
+fn apply_to_range(clipping_range: Range, instr: &Instr) -> Range {
+    if instr.acc == '+' {
+        clipping_range.shift(instr.shift)
     } else {
         clipping_range.mul(-1).shift(instr.shift)
     }

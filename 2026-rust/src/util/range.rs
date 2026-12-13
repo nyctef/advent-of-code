@@ -134,7 +134,11 @@ impl Range {
             med2 = None;
         }
 
-        assert!(med == med2, "{med:?} == {med2:?}");
+        if med != med2 {
+            eprintln!("overlapping {r1:?} with {r2:?}");
+            eprintln!("got: low {low:?} med {med:?} med2 {med2:?} high {high:?}");
+            panic!("{med:?} == {med2:?}")
+        }
 
         (low, med, high)
     }
