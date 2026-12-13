@@ -116,7 +116,7 @@ fn solve_for(input: &str) -> (i64, u64) {
                 .flat_map(|(c, r)| {
                     let (remainder, matching) = if instr.condition.unwrap() == '>' {
                         //
-                        r.split_to_right_at(instr.check.unwrap() - 1)
+                        r.split_to_right_at(instr.check.unwrap() + 1)
                     } else {
                         let (m, r) = r.split_to_right_at(instr.check.unwrap());
                         (r, m)
