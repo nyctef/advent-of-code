@@ -171,7 +171,7 @@ fn solve_for(input: &str) -> (usize, usize) {
                     && let Some(c) = cand
                     && p != c
                 {
-                    // this probably isn't a valid choice (TODO: needs more thought)
+                    // this probably isn't a valid choice
                     continue 'next_c;
                 }
             }
@@ -201,6 +201,7 @@ fn apply_patch(grid: &CharGrid, patch: &[(CharGridIndexRC, char)]) -> CharGrid {
     grid
 }
 
+#[allow(unused)]
 fn print_patch(patch: &[(CharGridIndexRC, char)]) {
     for (p, c) in patch {
         print!("{c} @ {p} , ");
@@ -229,31 +230,6 @@ fn find_local_patch_solutions(
     };
 
     while let Some(n) = q.pop_front() {
-        // first: try to resolve all unambiguous remaining choices
-        // let p2_result = resolve_all(&mut n);
-        // if !p2_result {
-        //     // found a contradiction - backtrack
-        //     continue;
-        // }
-
-        // println!("after resolving unambig");
-        // pretty_print_grid(&n);
-
-        // match check_validity(&n) {
-        //     Some(valid) => {
-        //         if valid {
-        //             println!("grid valid, completing");
-        //             grid = n;
-        //             break;
-        //         } else {
-        //             // println!("grid invalid, stopping");
-        //             // definitely invalid, backtrack
-        //             continue;
-        //         }
-        //     }
-        //     None => {}
-        // }
-
         if n.len() == area_to_patch.len() {
             // this is a complete patch
             result.insert(n);
@@ -300,7 +276,7 @@ fn find_local_patch_solutions(
                     && let Some(c) = cand
                     && p != c
                 {
-                    // this probably isn't a valid choice (TODO: needs more thought)
+                    // this probably isn't a valid choice
                     continue 'next_c;
                 }
             }
@@ -308,10 +284,6 @@ fn find_local_patch_solutions(
             let mut next_patch = n.clone();
             next_patch.push((np, next_c));
 
-            // println!("resulting grid after guess");
-            // pretty_print_grid(&next_grid);
-            // println!();
-            // println!();
             q.push_front(next_patch);
         }
     }
@@ -503,67 +475,7 @@ fn pick_a_direction(c: char) -> RCDirection {
 
 fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
     match c {
-        '.' => {
-            /*
-            // prefer turning right to fill space and avoid the path crossing itself
-            let prev_dir = dir;
-            let prev_pos = pos;
-            // println!("to_right={to_right} right_c={right_c} right_open={right_open}");
-
-            let to_right = dir.clockwise();
-            let ahead = dir;
-            let to_left = dir.counterclockwise();
-
-            let choices = [to_right, ahead, to_left];
-            let sorted = choices
-                .into_iter()
-                .map(|dir| (dir, pos + dir))
-                .sorted_by(|(_, a_pos), (_, b_pos)| {
-                    Ord::cmp(&(a_pos.col, a_pos.row), &(b_pos.col, b_pos.row))
-                })
-                .collect_vec();
-
-            for &(next_dir, next_pos) in &sorted {
-                if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
-                    .unwrap_or(false)
-                {
-                    // if we're forced to go that way, then
-                    dir = next_dir;
-                    pos = next_pos;
-                    grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
-                    continue 'next;
-                }
-            }
-
-            for &(next_dir, next_pos) in &sorted {
-                if could_connect_from_dir(grid.index_opt(next_pos).unwrap_or('#'), next_dir)
-                    .unwrap_or(true)
-                {
-                    // otherwise try to stay left (?) (because of sorted)
-                    dir = next_dir;
-                    pos = next_pos;
-                    grid.set_index_rc(prev_pos, get_char(prev_dir, dir));
-                    continue 'next;
-                }
-            }
-            // if could_connect_from_dir(grid.index_opt(pos + to_right).unwrap_or('#'), to_right) {
-            //     dir = to_right;
-            //     pos = pos + to_right;
-            // } else if could_connect_from_dir(grid.index_opt(pos + ahead).unwrap_or('#'), ahead)
-            // {
-            //     dir = ahead;
-            //     pos = pos + ahead;
-            // } else if could_connect_from_dir(
-            //     grid.index_opt(pos + to_left).unwrap_or('#'),
-            //     to_left,
-            // ) {
-            //     dir = to_left;
-            //     pos = pos + to_left;
-            // }
-
-            */
-            None
-        }
+        '.' => None,
         '|' => {
             assert!(dir == RCDirection::down() || dir == RCDirection::up());
             Some(dir)
@@ -616,6 +528,7 @@ fn follow_path(c: char, mut dir: RCDirection) -> Option<RCDirection> {
     }
 }
 
+#[allow(unused)]
 fn get_char(prev_dir: RCDirection, dir: RCDirection) -> char {
     if prev_dir == dir {
         if prev_dir == RCDirection::left() || prev_dir == RCDirection::right() {
@@ -765,6 +678,7 @@ fn resolve_unambiguous(possible_connections: [Option<bool>; 4]) -> Option<char> 
     })
 }
 
+#[allow(unused)]
 fn could_connect_from_dir(c: char, dir: RCDirection) -> Option<bool> {
     // treat . as connectable for this purpose
     if dir == RCDirection::up() {
